@@ -35,11 +35,11 @@ def _h_separator() -> QFrame:
 
 
 class PhaseScreen(QWidget):
-    input_approved = Signal()
     output_approved = Signal()
     next_milestone_requested = Signal()   # MONITOR only
     doku_requested = Signal()
     abort_requested = Signal()
+    stop_requested = Signal()
 
     def __init__(self, phase_name: str, parent=None):
         super().__init__(parent)
@@ -90,24 +90,11 @@ class PhaseScreen(QWidget):
         layout.setContentsMargins(40, 24, 40, 24)
         layout.setSpacing(12)
 
-        # Input section
-        input_lbl = QLabel("Input")
-        input_lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #a6adc8;")
-        layout.addWidget(input_lbl)
-
-        self._input_view = QPlainTextEdit()
-        self._input_view.setReadOnly(True)
-        self._input_view.setMinimumHeight(140)
-        self._input_view.setPlaceholderText("— Kein Input vorhanden —")
-        layout.addWidget(self._input_view)
-
-        layout.addWidget(
-            self._make_right(QPushButton("Input freigeben →"),
-                             _BTN_PRIMARY,
-                             self.input_approved)
-        )
-
-        layout.addWidget(_h_separator())
+        self._stop_btn = QPushButton("■ Stopp")
+        self._stop_btn.setStyleSheet(_BTN_DANGER)
+        self._stop_btn.setVisible(False)
+        self._stop_btn.clicked.connect(self._on_stop_clicked)
+        layout.addWidget(self._stop_btn, alignment=Qt.AlignmentFlag.AlignLeft)
 
         # Output section
         output_lbl = QLabel("Output")
@@ -119,6 +106,11 @@ class PhaseScreen(QWidget):
         self._output_view.setMinimumHeight(140)
         self._output_view.setPlaceholderText("— Kein Output vorhanden —")
         layout.addWidget(self._output_view)
+
+        self._error_label = QLabel()
+        self._error_label.setStyleSheet("color: #f38ba8; font-size: 12px;")
+        self._error_label.setVisible(False)
+        layout.addWidget(self._error_label)
 
         if self._is_monitor:
             hint = QLabel("Beendet Milestone")
@@ -162,24 +154,27 @@ class PhaseScreen(QWidget):
 
         return w
 
-    @staticmethod
-    def _make_right(btn: QPushButton, style: str, signal) -> QWidget:
-        btn.setStyleSheet(style)
-        btn.clicked.connect(signal)
-        row = QWidget()
-        hl = QHBoxLayout(row)
-        hl.setContentsMargins(0, 0, 0, 0)
-        hl.addStretch()
-        hl.addWidget(btn)
-        return row
-
     # ----------------------------------------------------------------- public
-
-    def set_input(self, text: str) -> None:
-        self._input_view.setPlainText(text)
 
     def set_output(self, text: str) -> None:
         self._output_view.setPlainText(text)
+
+    def append_output(self, line: str) -> None:
+        self._output_view.appendPlainText(line)
+
+    def get_output(self) -> str:
+        return self._output_view.toPlainText()
+
+    def set_running(self, running: bool) -> None:
+        self._stop_btn.setVisible(running)
+        if self._output_btn:
+            self._output_btn.setEnabled(not running)
+        if not running:
+            self._error_label.setVisible(False)
+
+    def set_error(self, exit_code: int) -> None:
+        self._error_label.setText(f"Fehler: Claude beendet mit Exit-Code {exit_code}")
+        self._error_label.setVisible(True)
 
     def show_completion(self, has_more: bool) -> None:
         """MONITOR only. Hide output button, show completion widget."""
@@ -194,8 +189,8 @@ class PhaseScreen(QWidget):
 
     def reset(self) -> None:
         """Restore screen to initial state (called on ABORT or new milestone)."""
-        self._input_view.setPlainText("")
         self._output_view.setPlainText("")
+        self.set_running(False)
         if self._output_btn:
             self._output_btn.setVisible(True)
         if self._completion_widget:
@@ -205,3 +200,6 @@ class PhaseScreen(QWidget):
 
     def _on_output_clicked(self) -> None:
         self.output_approved.emit()
+
+    def _on_stop_clicked(self) -> None:
+        self.stop_requested.emit()

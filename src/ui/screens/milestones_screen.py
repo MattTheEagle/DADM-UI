@@ -8,6 +8,12 @@ _BTN_PRIMARY = (
     "border: none; border-radius: 4px; padding: 8px 14px; }"
     "QPushButton:hover { background-color: #cdd6f4; }"
 )
+_BTN_GENERATE = (
+    "QPushButton { background-color: #89b4fa; color: #1e1e2e; font-weight: bold;"
+    "border: none; border-radius: 4px; padding: 8px 14px; }"
+    "QPushButton:hover { background-color: #b4befe; }"
+    "QPushButton:disabled { background-color: #313244; color: #585b70; }"
+)
 _BTN_SECONDARY = (
     "QPushButton { background-color: transparent; color: #89b4fa;"
     "border: 1px solid #89b4fa; border-radius: 4px; padding: 6px 14px; }"
@@ -26,8 +32,9 @@ _BTN_DANGER = (
 
 
 class MilestonesScreen(QWidget):
-    plan_approved = Signal(str)       # plan text
+    plan_approved = Signal(str)
     plan_revision_requested = Signal()
+    generate_requested = Signal()
     back_to_projektbrief = Signal()
     back_to_boundaries = Signal()
     abort_requested = Signal()
@@ -62,19 +69,26 @@ class MilestonesScreen(QWidget):
         bl.setSpacing(16)
 
         hint = QLabel(
-            "Trage hier den Milestone-Plan ein. Bestätige den Plan, um den Workflow "
-            "zu starten. Änderungen am Plan sind bis zur Bestätigung jederzeit möglich."
+            "Claude generiert den Milestone-Plan aus Projektbrief und Boundaries. "
+            "Der Plan kann vor der Bestätigung bearbeitet werden."
         )
         hint.setStyleSheet("color: #a6adc8; font-size: 12px;")
         hint.setWordWrap(True)
         bl.addWidget(hint)
 
+        self._generate_btn = QPushButton("Generiere Plan →")
+        self._generate_btn.setStyleSheet(_BTN_GENERATE)
+        self._generate_btn.clicked.connect(self.generate_requested)
+        bl.addWidget(self._generate_btn)
+
         self._plan_edit = QPlainTextEdit()
-        self._plan_edit.setPlaceholderText(
-            "Milestone-Plan eingeben ...\n\n"
-            "Beispiel:\nM1 — Ziel, Scope, Deliverables, Akzeptanzkriterien"
-        )
+        self._plan_edit.setPlaceholderText("— Noch kein Plan generiert —")
         bl.addWidget(self._plan_edit, stretch=1)
+
+        self._error_label = QLabel()
+        self._error_label.setStyleSheet("color: #f38ba8; font-size: 12px;")
+        self._error_label.setVisible(False)
+        bl.addWidget(self._error_label)
 
         # primary actions
         top_row = QHBoxLayout()
@@ -111,6 +125,23 @@ class MilestonesScreen(QWidget):
 
     def get_plan(self) -> str:
         return self._plan_edit.toPlainText().strip()
+
+    def clear_plan(self) -> None:
+        self._plan_edit.setPlainText("")
+        self._error_label.setVisible(False)
+
+    def append_plan(self, line: str) -> None:
+        self._plan_edit.appendPlainText(line)
+
+    def set_running(self, running: bool) -> None:
+        self._generate_btn.setEnabled(not running)
+        self._plan_edit.setReadOnly(running)
+        if not running:
+            self._error_label.setVisible(False)
+
+    def set_error(self, msg: str) -> None:
+        self._error_label.setText(msg)
+        self._error_label.setVisible(True)
 
     # ----------------------------------------------------------------- private
 

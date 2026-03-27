@@ -19,8 +19,6 @@ class WorkflowEvent(Enum):
     SETUP_COMPLETED = "SETUP_COMPLETED"
     PLAN_REVISION_REQUESTED = "PLAN_REVISION_REQUESTED"
     PLAN_APPROVED = "PLAN_APPROVED"
-    PHASE_INPUT_READY = "PHASE_INPUT_READY"
-    PHASE_INPUT_APPROVED = "PHASE_INPUT_APPROVED"
     PHASE_OUTPUT_READY = "PHASE_OUTPUT_READY"
     PHASE_OUTPUT_APPROVED = "PHASE_OUTPUT_APPROVED"
     HUMAN_DECISION_REQUIRED = "HUMAN_DECISION_REQUIRED"
@@ -38,19 +36,15 @@ _TRANSITIONS: dict[WorkflowState, dict[WorkflowEvent, WorkflowState]] = {
         WorkflowEvent.PLAN_APPROVED: WorkflowState.DISCOVER,
     },
     WorkflowState.DISCOVER: {
-        WorkflowEvent.PHASE_INPUT_APPROVED: WorkflowState.DISCOVER,
         WorkflowEvent.PHASE_OUTPUT_APPROVED: WorkflowState.APPLY,
     },
     WorkflowState.APPLY: {
-        WorkflowEvent.PHASE_INPUT_APPROVED: WorkflowState.APPLY,
         WorkflowEvent.PHASE_OUTPUT_APPROVED: WorkflowState.DEPLOY,
     },
     WorkflowState.DEPLOY: {
-        WorkflowEvent.PHASE_INPUT_APPROVED: WorkflowState.DEPLOY,
         WorkflowEvent.PHASE_OUTPUT_APPROVED: WorkflowState.MONITOR,
     },
     WorkflowState.MONITOR: {
-        WorkflowEvent.PHASE_INPUT_APPROVED: WorkflowState.MONITOR,
         # PHASE_OUTPUT_APPROVED handled dynamically below
     },
     WorkflowState.COMPLETED: {

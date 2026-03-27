@@ -1,181 +1,86 @@
-# UI-Plan
+# Konkrete Umsetzung
 
-## Ziel
+## UI Must-Haves
 
-Die UI steuert einen DAD-M-Workflow, ohne das Framework selbst zu duplizieren.
-Sie zeigt den aktuellen Stand, sammelt menschliche Freigaben ein und schreibt die
-erforderlichen Artefakte in den Projektordner.
+- Screens: Start, Projektbrief, Boundaries, Milestones, Discover, Apply, Deploy, Monitor, Doku
+- PopUp-Screen: Human Decision
+- UI Hintergrund dunkel, helle Schrift "DAD-M Framework"
+- Index: links, aktuelle Phase gehighlightet
+- "Beende Workflow"-Button: jeder Screen außer Start
+- "Zeige Doku"-Button in den Fenstern Discover, Apply, Deploy, Monitor
+- State Machine State wird angezeigt
 
-## Grundregeln
+### Screen-Design:
 
-- UI, State Machine und Framework bleiben klar getrennt.
-- Die kanonischen Workflow-Zustaende kommen aus `.main-framework`.
-- DAD-M-Phasen werden nicht umbenannt: `DISCOVER`, `APPLY`, `DEPLOY`, `MONITOR`.
-- Der Pause-Zustand fuer menschliche Entscheidungen heisst `AWAITING_HUMAN`.
-- Platzhalter wie `[Phase]` meinen immer die aktuell aktive Phase.
-- Sinnvolle Erweiterungen brauchen vor Umsetzung eine menschliche Freigabe.
-
-## Screens
-
-- `Start`
-- `Projektbrief`
-- `Boundaries`
-- `Milestones`
-- `Discover`
-- `Apply`
-- `Deploy`
-- `Monitor`
-- `Doku`
-- `Human Decision` als Popup
-
-## UI-Must-Haves
-
-- dunkler Hintergrund, helle Schrift, Titel `DAD-M Framework`
-- linker Index mit Hervorhebung der aktuellen Phase
-- sichtbarer aktueller Workflow-Zustand
-- `Beende Workflow` auf allen Screens ausser `Start`
-- `Zeige Doku` in `Discover`, `Apply`, `Deploy`, `Monitor`
-
-## Screen-Inhalt
-
-### Start
-
-- Ordnerauswahl
-- Hinweis: `Bitte waehle einen Ordner fuer dein Projekt aus`
-- `Starte Projekt` ist erst nach Pfadauswahl klickbar
-
-### Projektbrief
-
-- Pflichtfelder fuer Setup-Schritt 1
-- Hinweis auf optionalen Zusatzkontext in `context/*.md`
-- `Boundaries festlegen` erscheint erst, wenn alle Pflichtfelder gefuellt sind
-
-### Boundaries
-
-- Pflichtfelder fuer Setup-Schritt 2
-- `Erstelle Milestone Plan` erscheint erst, wenn alle Pflichtfelder gefuellt sind
-
-### Milestones
-
-- editierbares Feld fuer den Milestone-Plan
-- Buttons: `Plan aendern`, `Plan bestaetigen`, `Projektbrief aendern`, `Boundaries aendern`
-
-### Discover / Apply / Deploy / Monitor
-
-- Anzeige fuer `Input`
-- Anzeige fuer `Output`
-- `Input freigeben`
-- `Output bestaetigen`
-
-### Monitor
-
-- zusaetzlicher Hinweis: `Beendet Milestone`
-
-### Doku
-
-- vier Bereiche fuer `Discover`, `Apply`, `Deploy`, `Monitor`
-- je Bereich Anzeige von `Input` und `Output`
-- `Zurueck zum Workflow`
-
-### Human Decision
-
-- Anzeige des zuletzt erzeugten Human-Decision-Artefakts
-- Eingabefeld fuer die Entscheidung
-- Button `Sende Entscheidung`
-
-## Dateisystem-Aktionen
-
-### Projektstart
+- Start: "Starte Projekt"-Button (klickbar nach Pfadauswahl), Pfadauswahl darunter, Schrift "Bitte wähle einen Ordner für dein Projekt aus"; 
+- Projektbrief: Pflicht-Textfelder zum beantworten der Phase 1 Setup Fragen, Schrift darunter "Wenn bereits ausgearbeitete Ideen oder Pläne vorhanden sind können diese in einer Markdowndatei in Projektordner/context als Kontext hinterlegt werden", nach Ausfüllen aller Textfelder erscheint "Boundaries festlegen" Button 
+- Boundaries: Pflicht-Textfelder zum beantworten der Phase 2 Setup Fragen, nach Ausfüllen aller Textfelder erscheint "Erstelle Milestone Plan"-Button
+- Milestones: editierbares Textfeld für Milestones Plan, "Plan ändern"-Button "Plan bestätigen"-Button, "Projektbrief ändern" Button, "Boundaries ändern"-Button 
+- Discover, Apply, Deploy & Apply: Anzeigefelder "Input" und "Output", "Input freigeben"-Button, "Output bestätigen"-Button
+- Monitor: Schrift "Beendet Milestone" unter "Output freigeben"-Button
+- Doku: 4x2 Dropdown-Anzeigefelder "Input" und "Output" mit den Überschriften "Discover", "Apply", "Deploy" und "Monitor",  "Zurück zum Workflow"-Button
+- Human Decision: PopUp Screen: Anzeigefeld für Human Decision Record, Eingabefeld für Human Decision einzutragen, Button "Sende Entscheidung"
 
 
-- `context/` wird angelegt, falls nicht vorhanden
-- UI wechselt auf `Projektbrief`
+### angedachte Architektur
 
-### Setup speichern
 
-- `context/setup/projectbrief.md` wird aus dem Projektbrief erzeugt
-- `context/setup/boundaries.md` wird aus dem Boundaries-Screen erzeugt
+                 _ _ _ |  Repository     | _ _ _ 
+                |      | /context/..     |      |
+                |      |                        |
+                |                               |
+         |   VS Code   |                  | User Interface |
+         | Claude Code |                        |
+                |                               |
+                |                               |
+                | _ _ _ |  State Machine  |_ _ _|
 
-### Setup aendern
+### Buttontrigger bei Klick:
 
-- `archive/` wird angelegt, falls nicht vorhanden
-- beim Aendern des Projektbriefs werden `projectbrief.md`, `boundaries.md` und der Milestone-Plan archiviert
-- beim Aendern der Boundaries werden `boundaries.md` und der Milestone-Plan archiviert
+- Starte Projekt: erstellt Ordner /Projektordner/context, UI-Screen wechselt auf Projektbrief, `StartProject` wird an State Machine gesendet, State Machine setzt`SetupPending` 
+- Beende Workflow:  UI-Screen wechselt auf Start
+- Boundaries festlegen: erstellt Ordner /Projektordner/context/setup, UI speichert Fragen und Antworten von Projektbrief Screen in projectbrief.md in /Projektordner/context/setup, UI-Screen wechselt auf Boundaries
+- Erstelle Milestone Plan: UI speichert Fragen und Antworten von Projektbrief Screen in projectbrief.md in /Projektordner/context/setup, wenn projectbrief.md fertig erstellt und gespeichert wurde: UI sendet Status `SetupComplete` an Statemachine, Statemachine sendet `StartBootstrap` an KI, UI-Screen wechselt auf Milestones
+- Projektbrief ändern: Ordner /Projektordner/archive wird falls nicht vorhanden erstellt, projectbrief.md und boundaries.md werden nach /archive verschoben, UI-Screen wechselt auf Projektbrief
+- Boundaries ändern: Ordner /Projektordner/archive wird falls nicht vorhanden erstellt, boundaries.md werden nach /archive verschoben, UI-Screen wechselt auf Boundaries
+- Plan bestätigen: UI sendet `PlanReviewClear` oder `PlanChange` an State Machine, State Machine sendet `StartWorkflow` oder `PlanChange` an KI, UI-Screen wechselt auf Discover
+- Input freigeben: UI sendet `[Phase]InputClear` an State Machine, State Machine sendent `Start[Phase]` an KI
+- Output bestätigen: UI sendet `[Phase]OutputClear`an State Machine, State Machine sendent `End[Phase]` an KI, UI-Screen wechselt zum nächsten Screen laut Index
+- Zeige Doku: UI-Screen wechselt auf Doku
+- Zurück zum Workflow: UI-Screen wechselt auf Screen der aktuell laufenden Phase
+- Sende Entscheidung: /Projektordner/docs/decisions/human-decision-[Milestone ID]-[Phase ID].md wird erstellt, KI sends `DecisionClear` an State Machine, State Machine sendet `DecisionClear` an KI
 
-### Human Decision
+### State Machine States
 
-- Datei: `docs/decisions/human-decision-[milestone-id]-[phase].md`
-- nach Speichern wird die Entscheidung an die State Machine weitergereicht
+`StartProject`- Wird bei Start von UI an State Machine gesendet zum Funktionstest
+`SetupPending`- dient zur Überprüfung der Funktion des Programms, wenn 60s nach `StartProject` nicht `SetupPending` gestezt wird schreibt UI Fehlermeldung "State Machine Offline"
+`SetupComplete` - Setup Steps completed
+`StartBootstrap`- Auftrag an KI bootstrap.md zu laden und den DAD-M Anweisungen strikt zu folgen
+`PlanPending` - Status der Statemachine von Beginn der Milestone Plan Erstellung bis Fertigstellung
+`PlanReview` - KI hat Milestone Plan gespeichert, Mitteilung für UI zum lesen des Plans
+`PlanReviewClear` - Mitteilung von UI keine Planänderung
+`PlanChange` - Mitteilung von UI das Plan geändert wurde, Auftrag an KI Neuen Plan zu überprüfen
+`PlanChangeClear`- Mitteilung von UI das Planänderung zur Kenntnis genommen wurde und mit Scope, Boundaries und Policies vereinbar ist
+`PlanChangeBlock` - Mitteilung von KI dass geändeter Plan gegen Scope/Boundaries/Policies verstößt, Human Decision Artefakt wird geschrieben und Decision erzwungen
+`StartWorkflow` - Auftrag an KI mit Discover M1 zu beginnen
+`[Phase]Pending` - [Phase] wird gerade von KI durchlaufen
+`[Phase]InputCheck` - [Phase]Input wird in UI angezeigt
+`[Phase]InputClear` - [Phase]Input wurde freigegeben
+`[Phase]OutputCheck` - [Phase]Output wird in UI angezeigt
+`[Phase]OutputClear` - [Phase]Output wurde freigegeben
+`Start[Phase]`- Auftrag an KI [Phase]Input zu benutzen um aktuelle Phase zu starten
+`End[Phase]`- Auftrag an KI [Phase]Output zu benutzen um aktuelle Phase zu beenden und daraus Input Prompt von der nächsten Phase zu starten
+`EndWorklow`- der Workflow ist zuende, kommt nach Discover M1 oder wenn User über UI den Workflow abbricht
+`DecisionPending`- Human Decision wird erwartet, wird gesetzt wenn KI Human Decision Artifakr abgespeichert hat, Latest Artefakt wir von UI in PopUp angezeigt
+`DecisionClear`- Human Decison ist passiert und abgespeichert, wird von UI über State Machine als Auftrag an KI überreicht Artefakt mit getroffener Entscheidung einzulesen 
+`ConnectionTimeout` Wird von StateMachine gesetzt wenn KI über 5 Minuten zur Antzwort brauch
 
-### Workflow beenden
+### Ground Rules
 
-- der aktuelle Lauf wird sauber beendet
-- das Projektgeruest bleibt erhalten
-- UI kehrt zu `Start` zurueck
+- Trenne die UI klar vom Framework
+- Überprüfe ob in /.main-framework States genannt werden die dieselbe Funktion haben oder annäherend ähnliche Funktion besizzen wie die in diesem Plan erwähnte. Falls ja ändere den Namen der hier erwähnten States auf die bereits vorhandenen
+- [Phase] Erwähnungen sind Platzhalter-Variablen und bedeuten dass dort jeweils die aktuelle Phase einzusetzen ist
+- Sinnvolle Ergänzungen dürfen vorgeschlagen werden, brauchen aber die Zustimmung von einem Mensch
+- Auf Lücken im Workflow oder der UI soll hingewiesen werden
 
-## Architektur
 
-```text
-Repository <-> UI <-> State Machine <-> AI Runtime
-```
-
-- Die UI rendert Screens und schreibt Dateien.
-- Die State Machine verwaltet Status und Uebergaenge.
-- Die AI Runtime arbeitet nach den Regeln in `.main-framework`.
-
-## Zustandsmodell
-
-### Kanonische Workflow-Zustaende
-
-Diese Zustaende sollen direkt an DAD-M angelehnt sein:
-
-- `SETUP`
-- `PLAN_REVIEW`
-- `DISCOVER`
-- `APPLY`
-- `DEPLOY`
-- `MONITOR`
-- `COMPLETED`
-- `AWAITING_HUMAN`
-- `CONNECTION_TIMEOUT`
-
-### UI-/System-Events
-
-Diese Events loesen Uebergaenge aus:
-
-- `START_PROJECT`
-- `SETUP_COMPLETED`
-- `PLAN_READY`
-- `PLAN_REVISION_REQUESTED`
-- `PLAN_APPROVED`
-- `PHASE_INPUT_READY`
-- `PHASE_INPUT_APPROVED`
-- `PHASE_OUTPUT_READY`
-- `PHASE_OUTPUT_APPROVED`
-- `HUMAN_DECISION_REQUIRED`
-- `HUMAN_DECISION_SUBMITTED`
-- `ABORT_WORKFLOW`
-- `TIMEOUT`
-
-## Button-Logik
-
-- `Starte Projekt`: startet Setup und setzt Zustand auf `SETUP`
-- `Boundaries festlegen`: speichert `projectbrief.md` und wechselt zu `Boundaries`
-- `Erstelle Milestone Plan`: speichert `boundaries.md`, meldet `SETUP_COMPLETED`, startet Bootstrap und wechselt zu `Milestones`
-- `Projektbrief aendern`: archiviert Setup-Artefakte und kehrt zu `Projektbrief` zurueck
-- `Boundaries aendern`: archiviert betroffene Artefakte und kehrt zu `Boundaries` zurueck
-- `Plan aendern`: meldet `PLAN_REVISION_REQUESTED`
-- `Plan bestaetigen`: meldet `PLAN_APPROVED` und startet `DISCOVER`
-- `Input freigeben`: meldet `PHASE_INPUT_APPROVED`
-- `Output bestaetigen`: meldet `PHASE_OUTPUT_APPROVED` und wechselt zur naechsten Phase
-- nach `MONITOR` startet die UI direkt den naechsten Milestone, falls einer im Plan offen ist
-- `Zeige Doku`: wechselt auf `Doku`
-- `Zurueck zum Workflow`: wechselt zum aktiven Workflow-Screen
-- `Sende Entscheidung`: speichert das Human-Decision-Artefakt und meldet `HUMAN_DECISION_SUBMITTED`
-- `Beende Workflow`: meldet `ABORT_WORKFLOW` und setzt die UI zurueck
-
-## Festgelegte Produktentscheidungen
-
-- `Beende Workflow` stoppt nur den aktuellen Lauf; das Scaffold bleibt erhalten.
-- Nach `MONITOR` stoppt die UI auf einem Review/Completion Screen
-- Die `Doku` ist read-only.

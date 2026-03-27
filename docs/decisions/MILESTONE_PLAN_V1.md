@@ -1,6 +1,8 @@
 version: 1
-status: draft
+status: approved
 date: 2026-03-26
+closed: 2026-03-27
+notes: M1–M4 alle abgeschlossen. Nachfolger: MILESTONE_PLAN_V2.md
 basis: projectbrief.md + boundaries.md + ui-plan.md
 
 ---

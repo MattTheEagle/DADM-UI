@@ -26,7 +26,6 @@ class DokuScreen(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self._input_views: dict[str, QPlainTextEdit] = {}
         self._output_views: dict[str, QPlainTextEdit] = {}
 
         root = QVBoxLayout(self)
@@ -50,17 +49,6 @@ class DokuScreen(QWidget):
                 "font-size: 14px; font-weight: bold; color: #89b4fa; margin-top: 8px;"
             )
             bl.addWidget(phase_lbl)
-
-            in_lbl = QLabel("Input")
-            in_lbl.setStyleSheet("font-size: 12px; color: #6c7086;")
-            bl.addWidget(in_lbl)
-
-            in_view = QPlainTextEdit()
-            in_view.setReadOnly(True)
-            in_view.setFixedHeight(90)
-            in_view.setPlaceholderText("— kein Input —")
-            bl.addWidget(in_view)
-            self._input_views[phase] = in_view
 
             out_lbl = QLabel("Output")
             out_lbl.setStyleSheet("font-size: 12px; color: #6c7086;")
@@ -100,7 +88,6 @@ class DokuScreen(QWidget):
 
     # ------------------------------------------------------------------ public
 
-    def set_phase_data(self, phase: str, input_text: str, output_text: str) -> None:
-        if phase in self._input_views:
-            self._input_views[phase].setPlainText(input_text)
+    def set_phase_data(self, phase: str, output_text: str) -> None:
+        if phase in self._output_views:
             self._output_views[phase].setPlainText(output_text)

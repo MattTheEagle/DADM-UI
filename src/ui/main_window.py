@@ -1,3 +1,4 @@
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -9,6 +10,8 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from state_machine import StateMachine, WorkflowState, WorkflowEvent
+from bridge.cli_runner import CliRunner
+from bridge.prompt_builder import build_prompt
 from ui.widgets.sidebar import Sidebar, NAV_ITEMS
 from ui.screens.start_screen import StartScreen
 from ui.screens.projektbrief_screen import ProjektbriefScreen
@@ -87,6 +90,10 @@ _STATE_TO_SCREEN: dict[WorkflowState, str | None] = {
 }
 
 
+def _count_milestones(plan_text: str) -> int:
+    return max(1, len(re.findall(r'^##\s+M\d+', plan_text, re.MULTILINE)))
+
+
 def _make_separator(vertical: bool) -> QFrame:
     line = QFrame()
     line.setFrameShape(QFrame.Shape.VLine if vertical else QFrame.Shape.HLine)
@@ -119,9 +126,14 @@ class MainWindow(QMainWindow):
         self._pre_doku_screen = "start"
         self._current_phase = "DISCOVER"
         self._current_milestone_id = "M1"
-        self._phase_data: dict[str, tuple[str, str]] = {
-            p: ("", "") for p in ("DISCOVER", "APPLY", "DEPLOY", "MONITOR")
+        self._milestone_count: int = 1
+        self._completed_milestones: int = 0
+        self._phase_data: dict[str, str] = {
+            p: "" for p in ("DISCOVER", "APPLY", "DEPLOY", "MONITOR")
         }
+        self._runner: CliRunner | None = None
+        self._rework_counts: dict[str, int] = {}
+        self._decision_dialog: "HumanDecisionDialog | None" = None
 
         self._sidebar = Sidebar()
         self._stack = QStackedWidget()
@@ -216,29 +228,26 @@ class MainWindow(QMainWindow):
         self._milestones_screen.plan_revision_requested.connect(
             lambda: self._sm.send(WorkflowEvent.PLAN_REVISION_REQUESTED)
         )
+        self._milestones_screen.generate_requested.connect(self._on_plan_generate_requested)
         self._milestones_screen.back_to_projektbrief.connect(self._on_back_to_projektbrief_from_milestones)
         self._milestones_screen.back_to_boundaries.connect(self._on_back_to_boundaries_from_milestones)
         self._milestones_screen.abort_requested.connect(self._on_abort)
 
         # Non-MONITOR phase screens
         for screen in (self._discover_screen, self._apply_screen, self._deploy_screen):
-            screen.input_approved.connect(
-                lambda: self._sm.send(WorkflowEvent.PHASE_INPUT_APPROVED)
-            )
             screen.output_approved.connect(
                 lambda: self._sm.send(WorkflowEvent.PHASE_OUTPUT_APPROVED)
             )
             screen.doku_requested.connect(self._on_doku_requested)
             screen.abort_requested.connect(self._on_abort)
+            screen.stop_requested.connect(self._on_stop_requested)
 
         # MONITOR phase screen
-        self._monitor_screen.input_approved.connect(
-            lambda: self._sm.send(WorkflowEvent.PHASE_INPUT_APPROVED)
-        )
         self._monitor_screen.output_approved.connect(self._on_monitor_output_approved)
         self._monitor_screen.next_milestone_requested.connect(self._on_next_milestone)
         self._monitor_screen.doku_requested.connect(self._on_doku_requested)
         self._monitor_screen.abort_requested.connect(self._on_abort)
+        self._monitor_screen.stop_requested.connect(self._on_stop_requested)
 
         # Doku screen
         self._doku_screen.back_requested.connect(self._on_back_from_doku)
@@ -247,9 +256,13 @@ class MainWindow(QMainWindow):
 
     def _on_state_changed(self, _old: WorkflowState, new: WorkflowState) -> None:
         self._update_state_label(new)
-        if new in (WorkflowState.DISCOVER, WorkflowState.APPLY,
-                   WorkflowState.DEPLOY, WorkflowState.MONITOR):
+        _PHASE_STATES = {WorkflowState.DISCOVER, WorkflowState.APPLY,
+                         WorkflowState.DEPLOY, WorkflowState.MONITOR}
+        if new in _PHASE_STATES:
             self._current_phase = new.value
+            self._switch_screen(_STATE_TO_SCREEN[new])
+            self._start_phase(new.value)
+            return
         if new == WorkflowState.AWAITING_HUMAN:
             self._show_human_decision_dialog()
             return
@@ -288,6 +301,10 @@ class MainWindow(QMainWindow):
 
     def _on_plan_approved(self, plan_text: str) -> None:
         self._write_milestone_plan(plan_text)
+        self._milestone_count = _count_milestones(plan_text)
+        self._completed_milestones = 0
+        self._current_milestone_id = "M1"
+        self._sm.set_has_more_milestones(self._milestone_count > 1)
         self._sm.send(WorkflowEvent.PLAN_APPROVED)  # → DISCOVER
 
     def _on_back_to_projektbrief_from_boundaries(self) -> None:
@@ -311,8 +328,8 @@ class MainWindow(QMainWindow):
 
     def _on_doku_requested(self) -> None:
         self._pre_doku_screen = self._current_screen
-        for phase, (inp, out) in self._phase_data.items():
-            self._doku_screen.set_phase_data(phase, inp, out)
+        for phase, out in self._phase_data.items():
+            self._doku_screen.set_phase_data(phase, out)
         self._switch_screen("doku")
 
     def _on_back_from_doku(self) -> None:
@@ -320,13 +337,42 @@ class MainWindow(QMainWindow):
 
     def _show_human_decision_dialog(self) -> None:
         artifact = self._build_human_decision_artifact()
-        dlg = HumanDecisionDialog(artifact, self)
-        dlg.decision_submitted.connect(self._on_human_decision_submitted)
-        dlg.exec()
+        self._decision_dialog = HumanDecisionDialog(artifact, self)
+        self._decision_dialog.decision_submitted.connect(self._on_human_decision_submitted)
+        self._decision_dialog.deferred.connect(self._on_human_decision_deferred)
+        self._decision_dialog.exec()
+        self._decision_dialog = None
 
-    def _on_human_decision_submitted(self, text: str) -> None:
-        self._write_human_decision(text)
+    def _on_human_decision_submitted(self, decision: str, notes: str) -> None:
+        self._write_human_decision(decision, notes)
         self._sm.send(WorkflowEvent.HUMAN_DECISION_SUBMITTED)
+        if decision in ("reject", "modify"):
+            phase = self._current_phase
+            self._rework_counts[phase] = self._rework_counts.get(phase, 0) + 1
+            if self._rework_counts[phase] <= 2:
+                self._start_rework(phase)
+
+    def _on_human_decision_deferred(self, notes: str) -> None:
+        self._write_human_decision("defer", notes)
+
+    def _start_rework(self, phase: str) -> None:
+        if not self._project_path:
+            return
+        screen = self._phase_screen_for(phase)
+        prompt = build_prompt(
+            str(self._project_path), f"{phase}_REWORK",
+            self._current_milestone_id,
+            rework_attempt=self._rework_counts[phase],
+        )
+        if self._runner:
+            self._runner.deleteLater()
+        self._runner = CliRunner(self)
+        self._runner.output_line.connect(screen.append_output)
+        self._runner.finished.connect(
+            lambda code: self._on_runner_finished(code, screen, phase)
+        )
+        screen.set_running(True)
+        self._runner.start(str(self._project_path), prompt)
 
     def _build_human_decision_artifact(self) -> str:
         return (
@@ -345,7 +391,7 @@ class MainWindow(QMainWindow):
             f"decision-notes: "
         )
 
-    def _write_human_decision(self, decision_text: str) -> None:
+    def _write_human_decision(self, decision: str, notes: str) -> None:
         if not self._project_path:
             return
         dest = (self._project_path / "docs" / "decisions" /
@@ -354,7 +400,7 @@ class MainWindow(QMainWindow):
         content = self._build_human_decision_artifact()
         content = content.replace(
             "decision: approve | reject | modify | defer\ndecision-notes: ",
-            f"decision: approve\ndecision-notes: {decision_text}"
+            f"decision: {decision}\ndecision-notes: {notes}"
         )
         dest.write_text(content, encoding="utf-8")
 
@@ -366,10 +412,92 @@ class MainWindow(QMainWindow):
             self._sm.send(WorkflowEvent.PHASE_OUTPUT_APPROVED)
 
     def _on_next_milestone(self) -> None:
+        self._completed_milestones += 1
+        self._current_milestone_id = f"M{self._completed_milestones + 1}"
+        self._sm.set_has_more_milestones(
+            self._completed_milestones < self._milestone_count - 1
+        )
+        for phase in self._phase_data:
+            self._phase_data[phase] = ""
+        self._rework_counts = {}
         self._monitor_screen.reset()
         self._sm.send(WorkflowEvent.PHASE_OUTPUT_APPROVED)  # → DISCOVER
 
+    def _on_plan_generate_requested(self) -> None:
+        if not self._project_path:
+            return
+        if self._runner and self._runner.is_running:
+            return
+        prompt = build_prompt(str(self._project_path), "PLAN", "")
+        if self._runner:
+            self._runner.deleteLater()
+        self._runner = CliRunner(self)
+        self._runner.output_line.connect(self._milestones_screen.append_plan)
+        self._runner.finished.connect(self._on_plan_runner_finished)
+        self._milestones_screen.clear_plan()
+        self._milestones_screen.set_running(True)
+        self._runner.start(str(self._project_path), prompt)
+
+    def _on_plan_runner_finished(self, exit_code: int) -> None:
+        self._milestones_screen.set_running(False)
+        if exit_code != 0:
+            self._milestones_screen.set_error(
+                f"Fehler: Claude beendet mit Exit-Code {exit_code}"
+            )
+            return
+        plan_text = self._milestones_screen.get_plan()
+        self._milestone_count = _count_milestones(plan_text)
+        self._sm.set_has_more_milestones(self._milestone_count > 1)
+
+    def _start_phase(self, phase_name: str) -> None:
+        if not self._project_path:
+            return
+        if self._runner and self._runner.is_running:
+            return
+        screen = self._phase_screen_for(phase_name)
+        prompt = build_prompt(str(self._project_path), phase_name, self._current_milestone_id)
+        if self._runner:
+            self._runner.deleteLater()
+        self._runner = CliRunner(self)
+        self._runner.output_line.connect(screen.append_output)
+        self._runner.finished.connect(
+            lambda code: self._on_runner_finished(code, screen, phase_name)
+        )
+        screen.set_running(True)
+        self._runner.start(str(self._project_path), prompt)
+
+    def _on_stop_requested(self) -> None:
+        if self._runner:
+            self._runner.stop()
+
+    def _on_runner_finished(self, exit_code: int, screen: "PhaseScreen", phase_name: str) -> None:
+        screen.set_running(False)
+        if exit_code != 0:
+            screen.set_error(exit_code)
+            return
+        output_text = screen.get_output()
+        self._save_phase_output(phase_name, output_text)
+
+    def _save_phase_output(self, phase: str, output_text: str) -> None:
+        if not self._project_path or not output_text.strip():
+            return
+        dest = (self._project_path / "docs" / "decisions" /
+                f"{self._current_milestone_id}-{phase.lower()}-output.md")
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(output_text, encoding="utf-8")
+        self._phase_data[phase] = output_text
+
+    def _phase_screen_for(self, phase_name: str):
+        return {
+            "DISCOVER": self._discover_screen,
+            "APPLY":    self._apply_screen,
+            "DEPLOY":   self._deploy_screen,
+            "MONITOR":  self._monitor_screen,
+        }[phase_name]
+
     def _on_abort(self) -> None:
+        if self._runner and self._runner.is_running:
+            self._runner.stop()
         self._sm.send(WorkflowEvent.ABORT_WORKFLOW)  # → SETUP
         for screen in (self._discover_screen, self._apply_screen,
                        self._deploy_screen, self._monitor_screen):
