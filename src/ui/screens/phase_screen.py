@@ -1,0 +1,207 @@
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+    QPushButton, QPlainTextEdit, QFrame,
+)
+from PySide6.QtCore import Qt, Signal
+
+_BTN_PRIMARY = (
+    "QPushButton { background-color: #89b4fa; color: #1e1e2e; font-weight: bold;"
+    "border: none; border-radius: 4px; padding: 8px 14px; }"
+    "QPushButton:hover { background-color: #b4befe; }"
+)
+_BTN_SUCCESS = (
+    "QPushButton { background-color: #a6e3a1; color: #1e1e2e; font-weight: bold;"
+    "border: none; border-radius: 4px; padding: 8px 14px; }"
+    "QPushButton:hover { background-color: #cdd6f4; }"
+)
+_BTN_NEUTRAL = (
+    "QPushButton { background-color: transparent; color: #cdd6f4;"
+    "border: 1px solid #45475a; border-radius: 4px; padding: 6px 14px; }"
+    "QPushButton:hover { background-color: #313244; }"
+)
+_BTN_DANGER = (
+    "QPushButton { background-color: transparent; color: #f38ba8;"
+    "border: 1px solid #f38ba8; border-radius: 4px; padding: 6px 14px; }"
+    "QPushButton:hover { background-color: #f38ba830; }"
+)
+
+
+def _h_separator() -> QFrame:
+    line = QFrame()
+    line.setFrameShape(QFrame.Shape.HLine)
+    line.setFrameShadow(QFrame.Shadow.Plain)
+    line.setStyleSheet("color: #313244;")
+    return line
+
+
+class PhaseScreen(QWidget):
+    input_approved = Signal()
+    output_approved = Signal()
+    next_milestone_requested = Signal()   # MONITOR only
+    doku_requested = Signal()
+    abort_requested = Signal()
+
+    def __init__(self, phase_name: str, parent=None):
+        super().__init__(parent)
+        self._phase_name = phase_name
+        self._is_monitor = phase_name == "MONITOR"
+        self._completion_widget: QWidget | None = None
+        self._output_btn: QPushButton | None = None
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        root.addWidget(self._build_header())
+        root.addWidget(_h_separator())
+        root.addWidget(self._build_body(), stretch=1)
+
+    # ------------------------------------------------------------------ build
+
+    def _build_header(self) -> QWidget:
+        bar = QWidget()
+        bar.setFixedHeight(56)
+        bar.setStyleSheet("background-color: #181825;")
+        layout = QHBoxLayout(bar)
+        layout.setContentsMargins(24, 0, 24, 0)
+
+        title = QLabel(self._phase_name)
+        title.setStyleSheet("font-size: 16px; font-weight: bold; color: #89b4fa;")
+        layout.addWidget(title)
+        layout.addStretch()
+
+        doku_btn = QPushButton("Zeige Doku")
+        doku_btn.setStyleSheet(_BTN_NEUTRAL)
+        doku_btn.clicked.connect(self.doku_requested)
+        layout.addWidget(doku_btn)
+
+        layout.addSpacing(8)
+
+        abort_btn = QPushButton("Beende Workflow")
+        abort_btn.setStyleSheet(_BTN_DANGER)
+        abort_btn.clicked.connect(self.abort_requested)
+        layout.addWidget(abort_btn)
+
+        return bar
+
+    def _build_body(self) -> QWidget:
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(40, 24, 40, 24)
+        layout.setSpacing(12)
+
+        # Input section
+        input_lbl = QLabel("Input")
+        input_lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #a6adc8;")
+        layout.addWidget(input_lbl)
+
+        self._input_view = QPlainTextEdit()
+        self._input_view.setReadOnly(True)
+        self._input_view.setMinimumHeight(140)
+        self._input_view.setPlaceholderText("— Kein Input vorhanden —")
+        layout.addWidget(self._input_view)
+
+        layout.addWidget(
+            self._make_right(QPushButton("Input freigeben →"),
+                             _BTN_PRIMARY,
+                             self.input_approved)
+        )
+
+        layout.addWidget(_h_separator())
+
+        # Output section
+        output_lbl = QLabel("Output")
+        output_lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #a6adc8;")
+        layout.addWidget(output_lbl)
+
+        self._output_view = QPlainTextEdit()
+        self._output_view.setReadOnly(True)
+        self._output_view.setMinimumHeight(140)
+        self._output_view.setPlaceholderText("— Kein Output vorhanden —")
+        layout.addWidget(self._output_view)
+
+        if self._is_monitor:
+            hint = QLabel("Beendet Milestone")
+            hint.setStyleSheet("font-size: 12px; color: #f9e2af;")
+            layout.addWidget(hint)
+
+        self._output_btn = QPushButton("Output bestätigen →")
+        self._output_btn.setStyleSheet(_BTN_PRIMARY)
+        self._output_btn.clicked.connect(self._on_output_clicked)
+        layout.addWidget(self._output_btn, alignment=Qt.AlignmentFlag.AlignRight)
+
+        if self._is_monitor:
+            self._completion_widget = self._build_completion_widget()
+            self._completion_widget.setVisible(False)
+            layout.addWidget(self._completion_widget)
+
+        layout.addStretch()
+        return body
+
+    def _build_completion_widget(self) -> QWidget:
+        w = QWidget()
+        w.setStyleSheet("background-color: #1e2030; border-radius: 6px; padding: 4px;")
+        layout = QVBoxLayout(w)
+        layout.setContentsMargins(16, 12, 16, 12)
+        layout.setSpacing(10)
+
+        done_lbl = QLabel("Milestone abgeschlossen")
+        done_lbl.setStyleSheet("font-size: 14px; font-weight: bold; color: #a6e3a1;")
+        layout.addWidget(done_lbl)
+
+        self._next_btn = QPushButton("Nächsten Milestone starten →")
+        self._next_btn.setStyleSheet(_BTN_SUCCESS)
+        self._next_btn.clicked.connect(self.next_milestone_requested)
+        self._next_btn.setVisible(False)
+        layout.addWidget(self._next_btn, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self._done_lbl = QLabel("Workflow abgeschlossen")
+        self._done_lbl.setStyleSheet("font-size: 13px; color: #6c7086;")
+        self._done_lbl.setVisible(False)
+        layout.addWidget(self._done_lbl)
+
+        return w
+
+    @staticmethod
+    def _make_right(btn: QPushButton, style: str, signal) -> QWidget:
+        btn.setStyleSheet(style)
+        btn.clicked.connect(signal)
+        row = QWidget()
+        hl = QHBoxLayout(row)
+        hl.setContentsMargins(0, 0, 0, 0)
+        hl.addStretch()
+        hl.addWidget(btn)
+        return row
+
+    # ----------------------------------------------------------------- public
+
+    def set_input(self, text: str) -> None:
+        self._input_view.setPlainText(text)
+
+    def set_output(self, text: str) -> None:
+        self._output_view.setPlainText(text)
+
+    def show_completion(self, has_more: bool) -> None:
+        """MONITOR only. Hide output button, show completion widget."""
+        if not self._is_monitor:
+            return
+        if self._output_btn:
+            self._output_btn.setVisible(False)
+        if self._completion_widget:
+            self._completion_widget.setVisible(True)
+            self._next_btn.setVisible(has_more)
+            self._done_lbl.setVisible(not has_more)
+
+    def reset(self) -> None:
+        """Restore screen to initial state (called on ABORT or new milestone)."""
+        self._input_view.setPlainText("")
+        self._output_view.setPlainText("")
+        if self._output_btn:
+            self._output_btn.setVisible(True)
+        if self._completion_widget:
+            self._completion_widget.setVisible(False)
+
+    # ----------------------------------------------------------------- private
+
+    def _on_output_clicked(self) -> None:
+        self.output_approved.emit()
