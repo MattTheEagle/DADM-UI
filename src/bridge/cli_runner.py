@@ -21,10 +21,8 @@ class CliRunner(QObject):
             return
         self._process = QProcess(self)
         self._process.setWorkingDirectory(project_path)
-        self._process.setProcessChannelMode(
-            QProcess.ProcessChannelMode.MergedChannels
-        )
         self._process.readyReadStandardOutput.connect(self._on_ready_read)
+        self._process.readyReadStandardError.connect(self._on_ready_read_stderr)
         self._process.finished.connect(self._on_finished)
         self._process.start("claude", ["-p", message])
 
@@ -42,6 +40,16 @@ class CliRunner(QObject):
         raw = self._process.readAllStandardOutput()
         text = bytes(raw).decode("utf-8", errors="replace")
         for line in text.splitlines():
+            self.output_line.emit(line)
+
+    def _on_ready_read_stderr(self) -> None:
+        if not self._process:
+            return
+        raw = self._process.readAllStandardError()
+        text = bytes(raw).decode("utf-8", errors="replace")
+        for line in text.splitlines():
+            if "no stdin data received" in line or "piping from a slow command" in line:
+                continue
             self.output_line.emit(line)
 
     def _on_finished(self, exit_code: int, _exit_status) -> None:

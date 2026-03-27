@@ -1,7 +1,9 @@
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFileDialog,
+    QWidget, QVBoxLayout, QLabel, QPushButton, QFileDialog,
 )
 from PySide6.QtCore import Qt, Signal
+
+from ui.styles import BTN_PRIMARY
 
 
 class StartScreen(QWidget):
@@ -58,13 +60,7 @@ class StartScreen(QWidget):
 
         self._start_btn = QPushButton("Starte Projekt")
         self._start_btn.setEnabled(False)
-        self._start_btn.setStyleSheet(
-            "QPushButton { background-color: #89b4fa; color: #1e1e2e; font-weight: bold;"
-            "border: none; border-radius: 4px; padding: 8px 14px; }"
-            "QPushButton:hover { background-color: #b4befe; }"
-            "QPushButton:disabled { background-color: #1e1e2e; color: #585b70;"
-            "border: 1px solid #313244; }"
-        )
+        self._start_btn.setStyleSheet(BTN_PRIMARY)
         self._start_btn.clicked.connect(self._on_start)
         layout.addWidget(self._start_btn)
 

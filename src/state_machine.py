@@ -11,20 +11,16 @@ class WorkflowState(Enum):
     MONITOR = "MONITOR"
     COMPLETED = "COMPLETED"
     AWAITING_HUMAN = "AWAITING_HUMAN"
-    CONNECTION_TIMEOUT = "CONNECTION_TIMEOUT"
 
 
 class WorkflowEvent(Enum):
-    START_PROJECT = "START_PROJECT"
     SETUP_COMPLETED = "SETUP_COMPLETED"
     PLAN_REVISION_REQUESTED = "PLAN_REVISION_REQUESTED"
     PLAN_APPROVED = "PLAN_APPROVED"
-    PHASE_OUTPUT_READY = "PHASE_OUTPUT_READY"
     PHASE_OUTPUT_APPROVED = "PHASE_OUTPUT_APPROVED"
     HUMAN_DECISION_REQUIRED = "HUMAN_DECISION_REQUIRED"
     HUMAN_DECISION_SUBMITTED = "HUMAN_DECISION_SUBMITTED"
     ABORT_WORKFLOW = "ABORT_WORKFLOW"
-    TIMEOUT = "TIMEOUT"
 
 
 _TRANSITIONS: dict[WorkflowState, dict[WorkflowEvent, WorkflowState]] = {
@@ -47,10 +43,7 @@ _TRANSITIONS: dict[WorkflowState, dict[WorkflowEvent, WorkflowState]] = {
     WorkflowState.MONITOR: {
         # PHASE_OUTPUT_APPROVED handled dynamically below
     },
-    WorkflowState.COMPLETED: {
-        WorkflowEvent.START_PROJECT: WorkflowState.SETUP,
-    },
-    WorkflowState.CONNECTION_TIMEOUT: {},
+    WorkflowState.COMPLETED: {},
     WorkflowState.AWAITING_HUMAN: {},
 }
 
@@ -93,9 +86,6 @@ class StateMachine(QObject):
         if event == WorkflowEvent.ABORT_WORKFLOW:
             self._return_state = None
             return WorkflowState.SETUP
-
-        if event == WorkflowEvent.TIMEOUT:
-            return WorkflowState.CONNECTION_TIMEOUT
 
         if event == WorkflowEvent.HUMAN_DECISION_REQUIRED:
             self._return_state = s

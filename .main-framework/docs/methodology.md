@@ -1,72 +1,96 @@
 # Methodology
 
-This document explains how DAD-M positions itself as a working method for structured
-AI-assisted project execution.
+This document describes what DAD-M is as a method, what design assumptions it rests on,
+and how it relates to other structured work approaches.
+
+---
 
 ## Design assumption
 
 DAD-M is built on one central design assumption:
 
-AI-assisted project work is easier to review, reproduce, and correct when facts,
-design, implementation, and validation are documented separately instead of being
-mixed in one long interaction.
+> AI-assisted project work is easier to review, reproduce, and correct when analysis,
+> design, implementation, and validation are kept in separate, documented steps rather
+> than mixed in a single interaction.
 
-This is a design assumption, not an empirical claim.
+This is a design assumption, not an empirically verified claim. The framework is built
+to make that assumption practical and checkable. Whether it holds for a given project
+is something each team will find out through use.
 
-## What DAD-M is meant to address
+---
 
-DAD-M is intended for work where:
+## What DAD-M addresses
 
-- tasks span more than one step or session
-- outputs need later review
-- decisions need to remain traceable
-- AI participates in analysis, design, or implementation
+DAD-M is designed for situations where:
 
-It addresses recurring failure modes in unstructured AI work:
+- work spans more than one step or session
+- outputs need to be reviewed by someone other than the person who created them
+- decisions need to be traceable after the fact
+- AI assistance is involved in analysis, design, or implementation
 
-- facts and assumptions get mixed
-- implementation starts before design is stable
-- decisions become hard to reconstruct
-- outputs are difficult to reproduce
+It directly targets four recurring problems in unstructured AI-assisted work:
 
-## What DAD-M is not
+| Problem | DAD-M response |
+| --- | --- |
+| Facts and assumptions get mixed | Discover phase: only facts, no design |
+| Implementation starts before design is stable | Apply before Deploy; phase boundary enforced |
+| Decisions are hard to trace afterward | Decision log; immutable phase outputs |
+| Outputs are difficult to reproduce | Proof requirements; artifact retention |
+
+---
+
+## What DAD-M does not address
 
 DAD-M does not:
 
-- replace human judgment
-- guarantee AI quality
-- prescribe model selection or prompting strategy
-- replace domain-specific compliance or governance
+- replace human judgment about goals, constraints, or final decisions
+- guarantee the quality of the underlying AI system
+- specify how to prompt or configure a specific AI tool
+- provide domain-specific content (security rules, legal requirements, etc.)
+- substitute for organizational governance, compliance frameworks, or risk management processes
 
-## Positioning
+---
 
-DAD-M is a workflow method, not a certification standard and not a general-purpose
-project management framework.
+## Methodological positioning
 
-Its defining characteristics are:
+DAD-M is a structured workflow method. It is not a project management framework,
+not a delivery methodology, and not a software development lifecycle in the traditional sense.
 
-- milestone-based work
-- strict phase separation
-- explicit artifacts per phase
-- mandatory human-decision triggers in defined cases
-- controlled continuity across milestones
+| Comparison | DAD-M | Scrum | Kanban | Classic PM |
+| --- | --- | --- | --- | --- |
+| Primary unit | Milestone | Sprint | Work item | Phase/Gate |
+| Scope control | Explicit per milestone | Sprint scope | Continuous | Stage boundary |
+| Human oversight | Mandatory triggers | Retrospective | Ad hoc | Review meetings |
+| Phase separation | Strict (by design) | Implicit | None | Waterfall-like |
+| Suited for AI-assisted work | Yes, by design | Not designed for it | Not designed for it | Not designed for it |
+| Artifacts | Required per phase | Optional | Optional | Required at gates |
 
-## Repository role
+This comparison is not a ranking. Each method was designed for different contexts.
+DAD-M is specifically designed for the problem of structured AI collaboration;
+the other methods listed are not and were not intended to be.
 
-This repository documents DAD-M as a public framework artifact. It contains:
+---
 
-- the normative workflow rules
-- technical reference material for implementations
-- human-oriented onboarding and explanation pages
+## What makes DAD-M a method and not a standard
 
-For runtime loading guidance, use
-[AI_CONTEXT.md](/home/matt/Coding/dadm-framework-main/.main-framework/AI_CONTEXT.md).
+DAD-M is a working method: a reusable set of phases, rules, and artifact formats
+that a team adopts to organize a specific type of work. It is:
 
-For implementation contracts and schemas, use
-[software-reference.md](/home/matt/Coding/dadm-framework-main/.main-framework/docs/software-reference.md)
-only when needed.
+- reusable across different projects and domains
+- adaptable within defined limits (profiles, module configuration)
+- not formally adopted, standardized, or certified by any organization
 
-## Runtime note
+Known usage: used in project work by project managers in a Deutsche Telekom Technik
+environment. This repository does not claim broader adoption.
 
-This page is explanatory documentation for humans. It should not be loaded into the
-default AI runtime context unless the task explicitly needs methodological framing.
+---
+
+## Relationship to this repository
+
+This repository documents DAD-M as a public framework artifact. The documents here are:
+
+- the authoritative definition of DAD-M's phases, rules, and artifact formats
+- the reference material for teams implementing or extending DAD-M in software
+- not a prompt collection, starter kit, or training dataset on their own
+
+For use as a software reference, see `docs/software-reference.md` (created in M18).

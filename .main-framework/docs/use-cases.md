@@ -1,35 +1,30 @@
 # Use Cases
 
-DAD-M fits best when work spans multiple steps, creates reviewable artifacts, and
-benefits from explicit handoff points between analysis, design, implementation, and
-validation.
+DAD-M fits best when work spans multiple steps, produces visible artifacts, and benefits from reviewable outputs.
 
 ## Good fit
 
-- multi-step software or documentation work
-- system analysis before implementation
-- automation work with clear boundaries
-- milestone-based project planning
-- research or explanation tasks with explicit validation
-- learning workflows that need visible uncertainty and traceable outcomes
+- software development across several milestones
+- system analysis before implementation work
+- documentation-heavy change work
+- automation workflows with clear boundaries
+- project planning that needs explicit deliverables
+- research or analysis tasks that benefit from reusable artifacts
+- learning or explanation workflows where validation, transfer, and visible uncertainty matter
 
 ## Less suitable
 
 - one-off questions with no follow-up work
-- very small tasks where a full milestone cycle would add overhead
-- situations with no need for artifacts, proofs, or review gates
+- very small tasks where a full cycle would add unnecessary overhead
+- situations where no artifacts or review gates are needed
 
-## Why it fits
+## Why these use cases fit
 
-DAD-M is strongest when a team needs:
+The method is strongest when teams need:
 
 - traceable decisions
-- strict planning-versus-execution separation
+- strict separation between planning and execution
 - repeatable output formats
-- explicit approval and escalation points
+- a controlled way to iterate with AI support
 
-## Runtime note
-
-This page is descriptive guidance for humans. It should not be part of the default AI
-runtime context. For runtime loading guidance, use
-[AI_CONTEXT.md](/home/matt/Coding/dadm-framework-main/.main-framework/AI_CONTEXT.md).
+One early public variant in this repository is DAD-M Education. It applies the same cycle to learning and knowledge-building tasks, with stronger emphasis on validation before explanation.

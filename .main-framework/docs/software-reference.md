@@ -1,63 +1,96 @@
 # Software Reference
 
-This document is the technical contract reference for software implementations of
-DAD-M. It is not part of the default runtime context; load it only when a task needs
-schemas, parser targets, state-machine rules, or policy vocabulary.
+This document is the authoritative integration guide for software implementations
+of the DAD-M framework. It defines the contracts, data structures, and behavioral
+rules that software must implement to be considered DAD-M-compliant.
 
-For runtime loading guidance, see `AI_CONTEXT.md`.
+For a compact AI-readable summary, see `AI_CONTEXT.md`.
+For human introduction, see `docs/overview.md`.
 
-## What this file is for
+---
 
-Use this file when an implementation needs to encode or validate:
+## Scope of this document
 
-- milestone phase states
-- transition gates
-- module I/O contracts
-- severity action mapping
-- human decision record fields
-- scope enforcement rules
-- artifact retention rules
+This document covers:
+
+- Phase state machine and transition rules
+- Module interface contract
+- Policy file schema and action vocabulary
+- Phase output format
+- Human decision artifact format
+- Severity handling rules
+- Scope enforcement requirements
+
+It does not cover:
+- AI model selection or configuration
+- Prompt engineering
+- Domain-specific rule sets
+- Organization-specific compliance requirements
+
+---
 
 ## Phase state machine
 
-```text
-CREATED -> DISCOVER -> APPLY -> DEPLOY -> MONITOR -> COMPLETED
-                                            -> AWAITING_HUMAN
+### States
+
+```
+CREATED → DISCOVER → APPLY → DEPLOY → MONITOR → COMPLETED
+                                              ↘ AWAITING_HUMAN
 ```
 
-Rules:
+A milestone must move through states in this order. Skipping states is not permitted.
+`AWAITING_HUMAN` is reachable from any active phase state when a human decision trigger fires.
 
-1. States progress in order.
-2. `AWAITING_HUMAN` is reachable from any active phase when a mandatory trigger fires.
-3. A phase may advance only if output is complete, no blocking finding remains open,
-   and no human decision is pending.
+### State transition rules
 
-## Human decision triggers
+Before transitioning from any phase to the next, the following conditions must all hold:
 
-An implementation must enter `AWAITING_HUMAN` when any of these conditions holds:
+1. Phase output is recorded with Status = complete
+2. No open finding at `medium` severity or above (unresolved or unaccepted)
+3. No `critical` finding open
+4. No human decision pending
+5. Phase output artifact is closed (retention class transitions to `immutable`)
 
-- any `critical` finding
-- any `security` or `privacy` finding at `high` or `critical`
-- any approved-scope extension across milestone boundaries
-- any dependency change outside approved safety boundaries
-- rework limit reached without resolution
-- a finding in category `strategic_architecture_tradeoff`
+If condition 4 is violated, the milestone enters `AWAITING_HUMAN` state.
+
+### AWAITING_HUMAN behavior
+
+- No phase may progress while in this state
+- The state exits when a human decision record artifact is created and contains a decision value
+- Allowed decision values: `approve` | `reject` | `modify` | `defer`
+- `reject` returns the work to Apply (or Discover if the decision requires it)
+- `defer` must include a condition or date for revisit
+
+---
+
+## Human decision trigger conditions
+
+A software implementation must check for these conditions and enter `AWAITING_HUMAN`
+when any fires:
+
+| Trigger ID | Condition |
+| --- | --- |
+| HDT-01 | Any finding with severity = `critical` |
+| HDT-02 | Any finding with category in {`security`, `privacy`} and severity in {`high`, `critical`} |
+| HDT-03 | Any scope change that crosses milestone boundaries |
+| HDT-04 | Any dependency change not listed in the approved safety boundaries |
+| HDT-05 | Rework attempt counter >= rework limit without `result: resolved` |
+| HDT-06 | A module produces a finding with category `strategic_architecture_tradeoff` |
 
 Operative form: `governance/policies/human-decision-policy.yaml`
 
-## Module contract
+---
+
+## Module interface contract
+
+Every module must conform to this interface regardless of implementation language.
 
 ### Input
 
 ```json
 {
   "phase": "DISCOVER | APPLY | DEPLOY | MONITOR",
-  "artifacts": [
-    {
-      "id": "<artifact identifier>",
-      "version": "<version string or content hash>"
-    }
-  ]
+  "artifacts": ["<artifact reference>"]
 }
 ```
 
@@ -73,32 +106,84 @@ Operative form: `governance/policies/human-decision-policy.yaml`
       "id": "<unique within this result>",
       "severity": "info | low | medium | high | critical",
       "category": "<string>",
-      "location": "<optional>",
-      "message": "<human-readable description>",
-      "cached": "true | false"
+      "location": "<optional: file, line, or artifact reference>",
+      "message": "<human-readable description>"
     }
   ]
 }
 ```
 
-If there are no findings, return `"findings": []`.
+If no findings, return `"findings": []` — not an error or null.
+
+### Module registry format
+
+```yaml
+modules:
+  - name: <module-name>
+    version: <semver>
+    active: true | false
+    phases: [DISCOVER, APPLY, DEPLOY, MONITOR]
+```
+
+A module not in the registry does not run, even if installed.
+
+---
+
+## Governance matrix integration
+
+Each module finding must be evaluated against the governance matrix
+(`governance/governance-matrix.md`) to determine if it is blocking or advisory
+for the current phase.
+
+If a module is not in the governance matrix, treat all its findings as `advisory`
+until the matrix is updated.
+
+---
 
 ## Severity action mapping
 
-```text
-info or low  -> allow_with_notes
-medium       -> rework
-high         -> rework
-critical     -> human_decision
+Process findings using this decision tree, after consulting `governance/policies/severity-policy.yaml`:
+
+```
+finding.severity == info or low  →  allow_with_notes
+finding.severity == medium        →  rework
+finding.severity == high          →  rework
+  + if category_override applies  →  human_decision
+  + if rework_limit_reached       →  human_decision
+finding.severity == critical      →  human_decision (always)
 ```
 
-Additional rules:
+Category override rules are defined in `governance/policies/severity-policy.yaml`.
 
-- category overrides come from `governance/policies/severity-policy.yaml`
-- rework escalation comes from `governance/policies/rework-policy.yaml`
-- `architecture_decision_in_deploy` blocks Deploy and returns work to Apply
+For `architecture_decision_in_deploy`: action = `block` (halt Deploy; redirect to Apply).
+This is deterministic — it does not require a human decision unless other triggers also fire.
 
-## Phase output minimum schema
+---
+
+## Rework loop
+
+```
+finding_received (medium or high)
+  attempt += 1
+  if attempt > rework_limit:
+    → escalate → human_decision
+  else:
+    → apply fix → re-evaluate finding
+    if finding.result == resolved:
+      → continue
+    else:
+      → increment attempt → loop
+```
+
+Default `rework_limit`: 2. Override via `rework-limit: <number>` in safety boundaries.
+
+Operative form: `governance/policies/rework-policy.yaml`
+
+---
+
+## Phase output schema
+
+Every phase output artifact must contain these fields:
 
 ```json
 {
@@ -122,17 +207,21 @@ Additional rules:
 }
 ```
 
-Deploy additionally records `implementation_summary`, `files_changed`, `proofs`, and
-`acceptance_checklist`.
+Deploy phase adds: `implementation_summary`, `files_changed`, `proofs`, `acceptance_checklist`.
 
-## Human decision record minimum schema
+---
+
+## Human decision record schema
+
+When a human decision trigger fires, the implementation must create an artifact with
+these fields (all required):
 
 ```json
 {
   "artifact": "human-decision-record",
   "milestone": "<string>",
   "phase": "<phase>",
-  "trigger": "<HDT-01 to HDT-06>",
+  "trigger": "<trigger ID from HDT-01 to HDT-06>",
   "date": "<YYYY-MM-DD>",
   "decided_by": "<name or role>",
   "summary": "<string>",
@@ -150,20 +239,51 @@ Deploy additionally records `implementation_summary`, `files_changed`, `proofs`,
 }
 ```
 
-Retention class: `immutable`
+Retention class: `immutable`. Template: `framework/templates/human-decision-record.md`.
 
-## Scope and retention enforcement
+---
 
-- any write outside the approved scope is a scope violation
-- scope extensions require human approval before they become active
-- `immutable` artifacts cannot be changed after closing
-- `versioned` artifacts change only through new versions
-- `mutable` artifacts may change while active
+## Scope enforcement
 
-## Related files
+Scope declaration must be recorded at bootstrap and enforced throughout all phases.
 
-- `framework/core/phases.md`
-- `framework/core/deliverables.md`
-- `framework/core/modules.md`
-- `governance/guardrails.md`
-- `governance/policies/`
+- Any write to a file, folder, or system not in the scope declaration is a scope violation.
+- Scope violations trigger human decision (HDT-03).
+- Scope extensions require a human decision record before the extension is active.
+
+Operative form: `governance/policies/scope-policy.yaml`
+
+---
+
+## Artifact retention enforcement
+
+| Class | Enforcement requirement |
+| --- | --- |
+| `immutable` | Write once. After closing, reject any modification attempt. |
+| `versioned` | New version creates a new artifact. Old version remains unmodified. |
+| `mutable` | Free update allowed while artifact status is `active`. |
+
+---
+
+## Profile configuration
+
+The active profile controls which modules run and at what strictness level.
+Declare in safety boundaries:
+
+```
+active-profile: standard | strict | development | fast
+```
+
+If not declared, `standard` applies.
+
+---
+
+## Relationship to other documents
+
+- Phase definitions: `framework/core/phases.md`
+- Milestone fields: `framework/core/milestones.md`
+- Severity rules: `governance/severity-framework.md`
+- Module framework: `framework/core/modules.md`
+- Policy files: `governance/policies/`
+- Glossary: `docs/glossary.md`
+- AI_CONTEXT (compact summary): `AI_CONTEXT.md`

@@ -1,24 +1,35 @@
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QPlainTextEdit, QScrollArea, QFrame,
+    QPushButton, QPlainTextEdit,
 )
 from PySide6.QtCore import Signal
 
-_PHASES = ["DISCOVER", "APPLY", "DEPLOY", "MONITOR"]
+from ui.styles import BTN_NEUTRAL, build_header, make_separator
 
-_BTN_NEUTRAL = (
-    "QPushButton { background-color: transparent; color: #cdd6f4;"
-    "border: 1px solid #45475a; border-radius: 4px; padding: 6px 14px; }"
-    "QPushButton:hover { background-color: #313244; }"
+_QUADRANT_STYLE = (
+    "background-color: #181825; border: 1px solid #313244; border-radius: 6px;"
 )
 
 
-def _h_line() -> QFrame:
-    f = QFrame()
-    f.setFrameShape(QFrame.Shape.HLine)
-    f.setFrameShadow(QFrame.Shadow.Plain)
-    f.setStyleSheet("color: #313244; margin: 8px 0;")
-    return f
+def _make_quadrant(phase: str) -> tuple[QWidget, QPlainTextEdit]:
+    container = QWidget()
+    container.setStyleSheet(_QUADRANT_STYLE)
+    layout = QVBoxLayout(container)
+    layout.setContentsMargins(12, 10, 12, 10)
+    layout.setSpacing(6)
+
+    lbl = QLabel(phase)
+    lbl.setStyleSheet("font-size: 14px; font-weight: bold; color: #89b4fa; margin-bottom: 4px;")
+    layout.addWidget(lbl)
+
+    layout.addWidget(make_separator())
+
+    out_view = QPlainTextEdit()
+    out_view.setReadOnly(True)
+    out_view.setPlaceholderText("— kein Output —")
+    layout.addWidget(out_view, stretch=1)
+
+    return container, out_view
 
 
 class DokuScreen(QWidget):
@@ -32,59 +43,31 @@ class DokuScreen(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        root.addWidget(self._build_header())
-
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-
-        body = QWidget()
-        bl = QVBoxLayout(body)
-        bl.setContentsMargins(40, 24, 40, 24)
-        bl.setSpacing(8)
-
-        for i, phase in enumerate(_PHASES):
-            phase_lbl = QLabel(phase)
-            phase_lbl.setStyleSheet(
-                "font-size: 14px; font-weight: bold; color: #89b4fa; margin-top: 8px;"
-            )
-            bl.addWidget(phase_lbl)
-
-            out_lbl = QLabel("Output")
-            out_lbl.setStyleSheet("font-size: 12px; color: #6c7086;")
-            bl.addWidget(out_lbl)
-
-            out_view = QPlainTextEdit()
-            out_view.setReadOnly(True)
-            out_view.setFixedHeight(90)
-            out_view.setPlaceholderText("— kein Output —")
-            bl.addWidget(out_view)
-            self._output_views[phase] = out_view
-
-            if i < len(_PHASES) - 1:
-                bl.addWidget(_h_line())
-
-        bl.addStretch()
-        scroll.setWidget(body)
-        root.addWidget(scroll, stretch=1)
-
-    # ------------------------------------------------------------------ build
-
-    def _build_header(self) -> QWidget:
-        bar = QWidget()
-        bar.setFixedHeight(56)
-        bar.setStyleSheet("background-color: #181825;")
-        layout = QHBoxLayout(bar)
-        layout.setContentsMargins(24, 0, 24, 0)
-        title = QLabel("Dokumentation")
-        title.setStyleSheet("font-size: 16px; font-weight: bold;")
-        layout.addWidget(title)
-        layout.addStretch()
         back_btn = QPushButton("← Zurück zum Workflow")
-        back_btn.setStyleSheet(_BTN_NEUTRAL)
+        back_btn.setStyleSheet(BTN_NEUTRAL)
         back_btn.clicked.connect(self.back_requested)
-        layout.addWidget(back_btn)
-        return bar
+        root.addWidget(build_header("Dokumentation", back_btn))
+
+        grid_wrapper = QWidget()
+        grid_layout = QVBoxLayout(grid_wrapper)
+        grid_layout.setContentsMargins(16, 16, 16, 16)
+        grid_layout.setSpacing(12)
+
+        top_row = QHBoxLayout()
+        top_row.setSpacing(12)
+        bottom_row = QHBoxLayout()
+        bottom_row.setSpacing(12)
+
+        for phase, row in [("DISCOVER", top_row), ("APPLY", top_row),
+                            ("DEPLOY", bottom_row), ("MONITOR", bottom_row)]:
+            widget, view = _make_quadrant(phase)
+            self._output_views[phase] = view
+            row.addWidget(widget)
+
+        grid_layout.addLayout(top_row, stretch=1)
+        grid_layout.addLayout(bottom_row, stretch=1)
+
+        root.addWidget(grid_wrapper, stretch=1)
 
     # ------------------------------------------------------------------ public
 

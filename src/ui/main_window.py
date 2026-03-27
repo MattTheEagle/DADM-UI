@@ -5,13 +5,13 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QStackedWidget, QFrame,
+    QLabel, QStackedWidget,
 )
-from PySide6.QtCore import Qt
 
 from state_machine import StateMachine, WorkflowState, WorkflowEvent
 from bridge.cli_runner import CliRunner
 from bridge.prompt_builder import build_prompt
+from ui.styles import make_separator
 from ui.widgets.sidebar import Sidebar, NAV_ITEMS
 from ui.screens.start_screen import StartScreen
 from ui.screens.projektbrief_screen import ProjektbriefScreen
@@ -86,7 +86,6 @@ _STATE_TO_SCREEN: dict[WorkflowState, str | None] = {
     WorkflowState.MONITOR: "monitor",
     WorkflowState.COMPLETED: "monitor",
     WorkflowState.AWAITING_HUMAN: None,
-    WorkflowState.CONNECTION_TIMEOUT: None,
 }
 
 
@@ -94,29 +93,12 @@ def _count_milestones(plan_text: str) -> int:
     return max(1, len(re.findall(r'^##\s+M\d+', plan_text, re.MULTILINE)))
 
 
-def _make_separator(vertical: bool) -> QFrame:
-    line = QFrame()
-    line.setFrameShape(QFrame.Shape.VLine if vertical else QFrame.Shape.HLine)
-    line.setFrameShadow(QFrame.Shadow.Plain)
-    return line
-
-
-def _make_placeholder(key: str) -> QWidget:
-    w = QWidget()
-    layout = QVBoxLayout(w)
-    layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    label = QLabel(key.upper())
-    label.setStyleSheet("color: #45475a; font-size: 24px; font-weight: bold;")
-    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    layout.addWidget(label)
-    return w
-
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("DAD-M Framework")
-        self.setMinimumSize(1024, 700)
+        self.setMinimumSize(1920, 1080)
 
         self._sm = StateMachine(self)
         self._current_screen = "start"
@@ -173,8 +155,7 @@ class MainWindow(QMainWindow):
         }
 
         for key, _ in NAV_ITEMS:
-            widget = real_screens.get(key) or _make_placeholder(key)
-            idx = self._stack.addWidget(widget)
+            idx = self._stack.addWidget(real_screens[key])
             self._stack_index[key] = idx
 
     def _build_central(self) -> None:
@@ -184,7 +165,7 @@ class MainWindow(QMainWindow):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
         root.addWidget(self._build_top_bar())
-        root.addWidget(_make_separator(vertical=False))
+        root.addWidget(make_separator(vertical=False))
         root.addWidget(self._build_body(), stretch=1)
 
     def _build_top_bar(self) -> QWidget:
@@ -206,7 +187,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(self._sidebar)
-        layout.addWidget(_make_separator(vertical=True))
+        layout.addWidget(make_separator(vertical=True))
         layout.addWidget(self._stack, stretch=1)
         return body
 
@@ -225,18 +206,22 @@ class MainWindow(QMainWindow):
         self._boundaries_screen.abort_requested.connect(self._on_abort)
 
         self._milestones_screen.plan_approved.connect(self._on_plan_approved)
-        self._milestones_screen.plan_revision_requested.connect(
-            lambda: self._sm.send(WorkflowEvent.PLAN_REVISION_REQUESTED)
-        )
         self._milestones_screen.generate_requested.connect(self._on_plan_generate_requested)
         self._milestones_screen.back_to_projektbrief.connect(self._on_back_to_projektbrief_from_milestones)
         self._milestones_screen.back_to_boundaries.connect(self._on_back_to_boundaries_from_milestones)
         self._milestones_screen.abort_requested.connect(self._on_abort)
 
         # Non-MONITOR phase screens
-        for screen in (self._discover_screen, self._apply_screen, self._deploy_screen):
+        for screen, phase_name in (
+            (self._discover_screen, "DISCOVER"),
+            (self._apply_screen,    "APPLY"),
+            (self._deploy_screen,   "DEPLOY"),
+        ):
             screen.output_approved.connect(
-                lambda: self._sm.send(WorkflowEvent.PHASE_OUTPUT_APPROVED)
+                lambda s=screen, p=phase_name: (
+                    self._save_phase_output(p, s.get_output()),
+                    self._sm.send(WorkflowEvent.PHASE_OUTPUT_APPROVED),
+                )
             )
             screen.doku_requested.connect(self._on_doku_requested)
             screen.abort_requested.connect(self._on_abort)
@@ -405,6 +390,7 @@ class MainWindow(QMainWindow):
         dest.write_text(content, encoding="utf-8")
 
     def _on_monitor_output_approved(self) -> None:
+        self._save_phase_output("MONITOR", self._monitor_screen.get_output())
         has_more = self._sm._has_more_milestones
         self._monitor_screen.show_completion(has_more)
         if not has_more:
@@ -420,7 +406,9 @@ class MainWindow(QMainWindow):
         for phase in self._phase_data:
             self._phase_data[phase] = ""
         self._rework_counts = {}
-        self._monitor_screen.reset()
+        for screen in (self._discover_screen, self._apply_screen,
+                       self._deploy_screen, self._monitor_screen):
+            screen.reset()
         self._sm.send(WorkflowEvent.PHASE_OUTPUT_APPROVED)  # → DISCOVER
 
     def _on_plan_generate_requested(self) -> None:

@@ -1,56 +1,81 @@
 # Getting Started
 
-This is the shortest human-facing path to a new DAD-M project.
+This is the shortest path to using DAD-M on a new project.
 
-## 1. Set up the project
+If an AI system is loading runtime context, start with `runtime/AI_BIOS.md` and
+follow the registry/profile flow instead of loading multiple onboarding documents.
 
-Capture:
+## 1. Create the project brief
 
-- project brief
-- safety boundaries
-- scope declaration
-- milestone plan
-- explicit plan approval
+Capture the minimum context before any design work starts:
 
-Use [bootstrap.md](/home/matt/Coding/dadm-framework-main/.main-framework/framework/core/bootstrap.md)
-for the required setup structure.
+- project name
+- goal in one sentence
+- measurable end state
+- technologies or environment
+- timeframe if relevant
+- non-goals
+- specific ideas 
 
-Use [bootstrap-prompts.md](/home/matt/Coding/dadm-framework-main/.main-framework/framework/prompts/bootstrap-prompts.md)
-only if you want ready-made prompt wording for the setup chat.
+## 2. Set safety boundaries
 
-## 2. Start milestone M1
+Decide what the AI-assisted workflow may and may not touch:
 
-Run the first milestone through the four phases in order:
+- allowed areas
+- forbidden areas
+- whether dependency changes are allowed
+- whether network access is allowed
+- which proofs are required
 
-1. Discover
-2. Apply
-3. Deploy
-4. Monitor
+## 3. Declare scope
 
-Use [deliverables.md](/home/matt/Coding/dadm-framework-main/.main-framework/framework/core/deliverables.md)
-for the required output structure.
+List the specific files, folders, systems, or domains this project is allowed to touch.
+Anything not listed is off limits by default. This is the scope declaration — write it
+before the milestone plan, because the milestone plan references it.
 
-## 3. Continue milestone by milestone
+## 4. Build the milestone plan
 
-After Monitor, carry forward only the compressed milestone summary plus unresolved
-findings and artifact references. Do not reload all prior full phase outputs into the
-next milestone by default.
+DAD-M uses a milestone model rather than one large task. A typical project has 10 to 20
+milestones, each with:
 
-## 4. Keep runtime context small
+- goal
+- scope
+- deliverables
+- acceptance criteria
+- risks (each with a severity label: `info` / `low` / `medium` / `high` / `critical`)
+- dependencies (which milestones must complete before this one starts; write `none` if there are none)
+- priority (P1 = required to function; P2 = important but not blocking; P3 = deferrable)
 
-For AI execution, prefer the runtime guidance in
-[AI_CONTEXT.md](/home/matt/Coding/dadm-framework-main/.main-framework/AI_CONTEXT.md)
-instead of loading broad documentation sets.
+## 5. Obtain plan approval
 
-Do not load these by default unless the task explicitly needs them:
+After the milestone plan is written, record an approval artifact before starting M1:
 
-- `docs/decisions/`
-- `docs/examples/`
-- `docs/variants/`
-- `archive/`
+```
+artifact: milestone-plan-approval
+plan-version: <version>
+status: approved | rejected | deferred
+date: <YYYY-MM-DD>
+decided-by: <name or role>
+```
 
-## 5. Add deeper references only when needed
+This artifact is immutable. Work on M1 must not begin without an approved plan.
+See `governance/policies/approval-policy.yaml` for the operative rules.
 
-- contracts or schemas: [software-reference.md](/home/matt/Coding/dadm-framework-main/.main-framework/docs/software-reference.md)
-- automated checks: [modules.md](/home/matt/Coding/dadm-framework-main/.main-framework/framework/core/modules.md)
-- terminology lookup: [glossary.md](/home/matt/Coding/dadm-framework-main/.main-framework/docs/glossary.md)
+## 6. Run the first cycle
+
+For milestone M1, work through the four phases in order:
+
+1. Discover: inventory the current state and identify risks.
+2. Apply: design the solution within the discovered facts.
+3. Deploy: implement the approved design and record proofs.
+4. Monitor: validate the result and capture follow-up actions.
+
+## 7. Repeat per milestone
+
+The Monitor output is not the end of the method. It becomes the starting point for the next Discover step.
+
+## Practical starting point
+
+Use [runtime/cards/bootstrap-card.md](../runtime/cards/bootstrap-card.md) for the shortest runtime setup path, [framework/core/bootstrap.md](../framework/core/bootstrap.md) for the full setup template, and [framework/core/deliverables.md](../framework/core/deliverables.md) as the reporting format.
+
+For a public technical milestone example, review [docs/examples/rbac-case-example.md](examples/rbac-case-example.md).

@@ -26,8 +26,6 @@ For the term *Artifact*, see `docs/glossary.md`.
 | Architecture documents | `versioned` |
 | Working notes and drafts | `mutable` |
 | Risk register (open milestone) | `mutable` |
-| Milestone summary (post-Monitor compression) | `immutable` |
-| Decision log summary | `immutable` |
 
 ## Why immutability matters
 

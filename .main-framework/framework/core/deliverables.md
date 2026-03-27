@@ -40,28 +40,6 @@ refs: <artifact or document that supports this decision>
 
 The decision log is append-only. Entries are never edited or removed after the fact.
 
-### Decision log compression
-
-When a milestone closes, compress its decision log into a summary artifact. The summary
-replaces the full log in the context of subsequent milestones — the full log remains
-on record as an immutable artifact.
-
-Summary format — one entry per decision category:
-
-```
-date: <YYYY-MM-DD of milestone close>
-milestone: <milestone ID>
-artifact: decision-log-summary
-category: <category name>
-decisions: <count of decisions in this category>
-outcome: <shared outcome or dominant pattern — one sentence>
-decided-by: <human | agent | mixed>
-refs: <reference to original decision log artifact>
-```
-
-If a category contains only one decision, the summary entry may carry the full original
-entry rather than an abstracted outcome.
-
 ## Proof examples
 
 Proofs depend on the project. Concrete examples from the source material:

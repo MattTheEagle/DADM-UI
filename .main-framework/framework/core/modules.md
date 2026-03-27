@@ -23,9 +23,7 @@ Every module exposes the same interface regardless of implementation language:
 ```
 input:
   phase: DISCOVER | APPLY | DEPLOY | MONITOR
-  artifacts:
-    - id: <artifact identifier>
-      version: <version string or content hash — used for finding cache lookup>
+  artifacts: list of artifacts to check
 
 output:
   module_name: <string>
@@ -55,42 +53,6 @@ modules:
 ```
 
 A module not listed in the registry does not run, even if it exists.
-
-## Phase execution — batched evaluation
-
-All active modules for a phase run in a single pass:
-
-1. Load all phase artifacts once and pass them to every module.
-2. Collect findings from all modules into a single result set.
-3. Evaluate the combined result set against the governance matrix in one pass.
-
-Artifacts are never loaded per module. The governance matrix is never evaluated per
-finding in isolation — the full result set is evaluated together. This eliminates
-redundant artifact loading and repeated governance lookups.
-
-## Finding cache
-
-Identical findings are not re-evaluated within a milestone. A finding is considered
-identical when both its `id` and the `version` of the artifact it was produced from
-are unchanged.
-
-Cache rules:
-
-- The cache is scoped to the current milestone. It is invalidated when the milestone closes.
-- A cached finding is included in the phase output with `cached: true`.
-- If the underlying artifact changes version, the cache entry is invalidated for that finding.
-
-Each module output entry carries the cache flag:
-
-```
-findings:
-  - id: <unique within this result>
-    severity: info | low | medium | high | critical
-    category: <string>
-    location: <optional>
-    message: <human-readable description>
-    cached: true | false
-```
 
 ## Governance matrix integration
 
@@ -129,6 +91,12 @@ Projects that require stronger controls should declare `strict` explicitly; proj
 need faster iteration should declare `development` or `fast`. Leaving the choice implicit
 (no profile declared) defaults to `standard` as a conservative middle ground rather than
 the least restrictive option.
+
+The same profile names may also be used by a document-loading registry for AI runtime
+context. In this repository, that runtime layer is defined in `runtime/file-registry.yaml`
+and starts from `runtime/AI_BIOS.md`. Module profiles and document-load profiles are
+parallel concepts: one selects checks, the other selects which framework documents are
+loaded by default.
 
 ## Writing a new module
 

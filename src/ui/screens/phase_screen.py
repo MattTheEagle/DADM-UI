@@ -1,37 +1,10 @@
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
-    QPushButton, QPlainTextEdit, QFrame,
-)
 from PySide6.QtCore import Qt, Signal
-
-_BTN_PRIMARY = (
-    "QPushButton { background-color: #89b4fa; color: #1e1e2e; font-weight: bold;"
-    "border: none; border-radius: 4px; padding: 8px 14px; }"
-    "QPushButton:hover { background-color: #b4befe; }"
-)
-_BTN_SUCCESS = (
-    "QPushButton { background-color: #a6e3a1; color: #1e1e2e; font-weight: bold;"
-    "border: none; border-radius: 4px; padding: 8px 14px; }"
-    "QPushButton:hover { background-color: #cdd6f4; }"
-)
-_BTN_NEUTRAL = (
-    "QPushButton { background-color: transparent; color: #cdd6f4;"
-    "border: 1px solid #45475a; border-radius: 4px; padding: 6px 14px; }"
-    "QPushButton:hover { background-color: #313244; }"
-)
-_BTN_DANGER = (
-    "QPushButton { background-color: transparent; color: #f38ba8;"
-    "border: 1px solid #f38ba8; border-radius: 4px; padding: 6px 14px; }"
-    "QPushButton:hover { background-color: #f38ba830; }"
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QLabel,
+    QPushButton, QPlainTextEdit,
 )
 
-
-def _h_separator() -> QFrame:
-    line = QFrame()
-    line.setFrameShape(QFrame.Shape.HLine)
-    line.setFrameShadow(QFrame.Shadow.Plain)
-    line.setStyleSheet("color: #313244;")
-    return line
+from ui.styles import BTN_PRIMARY, BTN_SUCCESS, BTN_NEUTRAL, BTN_DANGER, build_header, make_separator
 
 
 class PhaseScreen(QWidget):
@@ -53,36 +26,26 @@ class PhaseScreen(QWidget):
         root.setSpacing(0)
 
         root.addWidget(self._build_header())
-        root.addWidget(_h_separator())
+        root.addWidget(make_separator())
         root.addWidget(self._build_body(), stretch=1)
 
     # ------------------------------------------------------------------ build
 
     def _build_header(self) -> QWidget:
-        bar = QWidget()
-        bar.setFixedHeight(56)
-        bar.setStyleSheet("background-color: #181825;")
-        layout = QHBoxLayout(bar)
-        layout.setContentsMargins(24, 0, 24, 0)
-
-        title = QLabel(self._phase_name)
-        title.setStyleSheet("font-size: 16px; font-weight: bold; color: #89b4fa;")
-        layout.addWidget(title)
-        layout.addStretch()
-
         doku_btn = QPushButton("Zeige Doku")
-        doku_btn.setStyleSheet(_BTN_NEUTRAL)
+        doku_btn.setStyleSheet(BTN_NEUTRAL)
         doku_btn.clicked.connect(self.doku_requested)
-        layout.addWidget(doku_btn)
-
-        layout.addSpacing(8)
 
         abort_btn = QPushButton("Beende Workflow")
-        abort_btn.setStyleSheet(_BTN_DANGER)
+        abort_btn.setStyleSheet(BTN_DANGER)
         abort_btn.clicked.connect(self.abort_requested)
-        layout.addWidget(abort_btn)
 
-        return bar
+        header = build_header(self._phase_name, doku_btn, abort_btn)
+        # Phase title uses accent color
+        header.findChild(QLabel).setStyleSheet(
+            "font-size: 16px; font-weight: bold; color: #89b4fa;"
+        )
+        return header
 
     def _build_body(self) -> QWidget:
         body = QWidget()
@@ -91,34 +54,27 @@ class PhaseScreen(QWidget):
         layout.setSpacing(12)
 
         self._stop_btn = QPushButton("■ Stopp")
-        self._stop_btn.setStyleSheet(_BTN_DANGER)
+        self._stop_btn.setStyleSheet(BTN_DANGER)
         self._stop_btn.setVisible(False)
         self._stop_btn.clicked.connect(self._on_stop_clicked)
         layout.addWidget(self._stop_btn, alignment=Qt.AlignmentFlag.AlignLeft)
 
-        # Output section
         output_lbl = QLabel("Output")
         output_lbl.setStyleSheet("font-size: 13px; font-weight: bold; color: #a6adc8;")
         layout.addWidget(output_lbl)
 
         self._output_view = QPlainTextEdit()
-        self._output_view.setReadOnly(True)
-        self._output_view.setMinimumHeight(140)
+        self._output_view.setMinimumHeight(280)
         self._output_view.setPlaceholderText("— Kein Output vorhanden —")
-        layout.addWidget(self._output_view)
+        layout.addWidget(self._output_view, stretch=1)
 
         self._error_label = QLabel()
         self._error_label.setStyleSheet("color: #f38ba8; font-size: 12px;")
         self._error_label.setVisible(False)
         layout.addWidget(self._error_label)
 
-        if self._is_monitor:
-            hint = QLabel("Beendet Milestone")
-            hint.setStyleSheet("font-size: 12px; color: #f9e2af;")
-            layout.addWidget(hint)
-
         self._output_btn = QPushButton("Output bestätigen →")
-        self._output_btn.setStyleSheet(_BTN_PRIMARY)
+        self._output_btn.setStyleSheet(BTN_PRIMARY)
         self._output_btn.clicked.connect(self._on_output_clicked)
         layout.addWidget(self._output_btn, alignment=Qt.AlignmentFlag.AlignRight)
 
@@ -142,7 +98,7 @@ class PhaseScreen(QWidget):
         layout.addWidget(done_lbl)
 
         self._next_btn = QPushButton("Nächsten Milestone starten →")
-        self._next_btn.setStyleSheet(_BTN_SUCCESS)
+        self._next_btn.setStyleSheet(BTN_SUCCESS)
         self._next_btn.clicked.connect(self.next_milestone_requested)
         self._next_btn.setVisible(False)
         layout.addWidget(self._next_btn, alignment=Qt.AlignmentFlag.AlignLeft)
@@ -167,6 +123,7 @@ class PhaseScreen(QWidget):
 
     def set_running(self, running: bool) -> None:
         self._stop_btn.setVisible(running)
+        self._output_view.setReadOnly(running)
         if self._output_btn:
             self._output_btn.setEnabled(not running)
         if not running:

@@ -1,39 +1,14 @@
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QPlainTextEdit,
-)
 from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel,
+    QPushButton, QPlainTextEdit,
+)
 
-_BTN_PRIMARY = (
-    "QPushButton { background-color: #a6e3a1; color: #1e1e2e; font-weight: bold;"
-    "border: none; border-radius: 4px; padding: 8px 14px; }"
-    "QPushButton:hover { background-color: #cdd6f4; }"
-)
-_BTN_GENERATE = (
-    "QPushButton { background-color: #89b4fa; color: #1e1e2e; font-weight: bold;"
-    "border: none; border-radius: 4px; padding: 8px 14px; }"
-    "QPushButton:hover { background-color: #b4befe; }"
-    "QPushButton:disabled { background-color: #313244; color: #585b70; }"
-)
-_BTN_SECONDARY = (
-    "QPushButton { background-color: transparent; color: #89b4fa;"
-    "border: 1px solid #89b4fa; border-radius: 4px; padding: 6px 14px; }"
-    "QPushButton:hover { background-color: #89b4fa20; }"
-)
-_BTN_NEUTRAL = (
-    "QPushButton { background-color: transparent; color: #cdd6f4;"
-    "border: 1px solid #45475a; border-radius: 4px; padding: 6px 14px; }"
-    "QPushButton:hover { background-color: #313244; }"
-)
-_BTN_DANGER = (
-    "QPushButton { background-color: transparent; color: #f38ba8;"
-    "border: 1px solid #f38ba8; border-radius: 4px; padding: 6px 14px; }"
-    "QPushButton:hover { background-color: #f38ba830; }"
-)
+from ui.styles import BTN_PRIMARY, BTN_GENERATE, BTN_SECONDARY, BTN_DANGER, build_header
 
 
 class MilestonesScreen(QWidget):
     plan_approved = Signal(str)
-    plan_revision_requested = Signal()
     generate_requested = Signal()
     back_to_projektbrief = Signal()
     back_to_boundaries = Signal()
@@ -46,23 +21,11 @@ class MilestonesScreen(QWidget):
         root.setContentsMargins(0, 0, 0, 0)
         root.setSpacing(0)
 
-        # header
-        header = QWidget()
-        header.setFixedHeight(56)
-        header.setStyleSheet("background-color: #181825;")
-        hl = QHBoxLayout(header)
-        hl.setContentsMargins(24, 0, 24, 0)
-        title = QLabel("Setup — Milestones")
-        title.setStyleSheet("font-size: 16px; font-weight: bold;")
-        hl.addWidget(title)
-        hl.addStretch()
         abort_btn = QPushButton("Beende Workflow")
-        abort_btn.setStyleSheet(_BTN_DANGER)
+        abort_btn.setStyleSheet(BTN_DANGER)
         abort_btn.clicked.connect(self.abort_requested)
-        hl.addWidget(abort_btn)
-        root.addWidget(header)
+        root.addWidget(build_header("Setup — Milestones", abort_btn))
 
-        # body
         body = QWidget()
         bl = QVBoxLayout(body)
         bl.setContentsMargins(40, 24, 40, 24)
@@ -77,7 +40,7 @@ class MilestonesScreen(QWidget):
         bl.addWidget(hint)
 
         self._generate_btn = QPushButton("Generiere Plan →")
-        self._generate_btn.setStyleSheet(_BTN_GENERATE)
+        self._generate_btn.setStyleSheet(BTN_GENERATE)
         self._generate_btn.clicked.connect(self.generate_requested)
         bl.addWidget(self._generate_btn)
 
@@ -90,28 +53,22 @@ class MilestonesScreen(QWidget):
         self._error_label.setVisible(False)
         bl.addWidget(self._error_label)
 
-        # primary actions
         top_row = QHBoxLayout()
-        revise_btn = QPushButton("Plan ändern")
-        revise_btn.setStyleSheet(_BTN_NEUTRAL)
-        revise_btn.clicked.connect(self.plan_revision_requested)
-        top_row.addWidget(revise_btn)
         top_row.addStretch()
         confirm_btn = QPushButton("Plan bestätigen →")
-        confirm_btn.setStyleSheet(_BTN_PRIMARY)
+        confirm_btn.setStyleSheet(BTN_PRIMARY)
         confirm_btn.clicked.connect(self._on_confirm)
         top_row.addWidget(confirm_btn)
         bl.addLayout(top_row)
 
-        # back navigation
         back_row = QHBoxLayout()
         back_pb = QPushButton("← Projektbrief ändern")
-        back_pb.setStyleSheet(_BTN_SECONDARY)
+        back_pb.setStyleSheet(BTN_SECONDARY)
         back_pb.clicked.connect(self.back_to_projektbrief)
         back_row.addWidget(back_pb)
         back_row.addStretch()
         back_b = QPushButton("← Boundaries ändern")
-        back_b.setStyleSheet(_BTN_SECONDARY)
+        back_b.setStyleSheet(BTN_SECONDARY)
         back_b.clicked.connect(self.back_to_boundaries)
         back_row.addWidget(back_b)
         bl.addLayout(back_row)

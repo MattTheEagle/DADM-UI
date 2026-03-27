@@ -1,69 +1,198 @@
-# AI_CONTEXT — DAD-M Runtime Load Guide
+# AI_CONTEXT — DAD-M Framework
 
-This file is the AI entry point for `.main-framework`.
+This file is the compact repository summary for humans and AI systems that want one
+general overview. For runtime-first AI loading, start with `runtime/AI_BIOS.md`.
+That file chooses the smallest useful document set for the current task, phase,
+and strictness profile.
 
-Load only what is needed for the current task. DAD-M is a milestone-based workflow
-that separates work into four phases:
+For human-readable introduction, see `docs/overview.md`.
+For methodological positioning, see `docs/methodology.md`.
+For software integration, see `docs/software-reference.md`.
 
-- `DISCOVER` — facts only
-- `APPLY` — design only
-- `DEPLOY` — implementation only
-- `MONITOR` — validation only
+---
 
-## Default runtime set
+## What DAD-M is
 
-Use this minimal set for normal milestone work:
+DAD-M is a structured workflow method for AI-assisted project work. It is built on
+one central design assumption:
 
-| Need | File |
+> AI-assisted project work is easier to review, reproduce, and correct when analysis,
+> design, implementation, and validation are kept in separate, documented steps rather
+> than mixed in a single interaction.
+
+This is a design assumption, not an empirically verified claim.
+
+---
+
+## Core structure
+
+### Phases (authoritative: `framework/core/phases.md`)
+
+Every milestone runs through four phases in order:
+
+| Phase | Purpose | Boundary |
+| --- | --- | --- |
+| DISCOVER | Facts and inventory only | No solution design |
+| APPLY | Design the solution | No implementation |
+| DEPLOY | Build the approved design | No new architecture decisions |
+| MONITOR | Validate and review | No silent scope expansion |
+
+### Phase state machine
+
+```
+DISCOVER → APPLY → DEPLOY → MONITOR → COMPLETED
+                                     ↘ AWAITING_HUMAN
+```
+
+`AWAITING_HUMAN` is a pause state. No phase progresses until a human decision artifact
+is recorded.
+
+### Milestones (authoritative: `framework/core/milestones.md`)
+
+A milestone is the basic unit of work. Required fields: goal, scope, constraints,
+deliverables, acceptance criteria, risks (with severity), dependencies, priority.
+
+Priority levels: P1 (required), P2 (important), P3 (deferrable).
+
+---
+
+## Severity scale (authoritative: `governance/severity-framework.md`)
+
+| Level | Default action |
 | --- | --- |
-| phase rules | `framework/core/phases.md` |
-| milestone fields | `framework/core/milestones.md` |
-| output structure | `framework/core/deliverables.md` |
-| human-decision and scope guardrails | `governance/guardrails.md` |
+| `info` | allow_with_notes |
+| `low` | allow_with_notes |
+| `medium` | rework |
+| `high` | rework (escalate if repeated or category override) |
+| `critical` | human_decision (always) |
 
-Load these only when required:
+The `medium`/`high` threshold is the action gate: both must be resolved or explicitly
+accepted before the next phase begins.
 
-| When needed | File |
+---
+
+## Governance (authoritative: `governance/guardrails.md`, `governance/governance-matrix.md`)
+
+### Human decision triggers (6 mandatory)
+
+1. `critical` severity finding in any phase
+2. `high` or `critical` security or privacy finding
+3. Cross-milestone scope change
+4. Dependency change not in safety boundaries
+5. Rework limit reached without resolution
+6. Strategic architecture tradeoff with no clearly correct option
+
+### Rework loop
+
+Default limit: 2 attempts per finding per phase. Exceeded limit → escalate → human decision.
+Operative form: `governance/policies/rework-policy.yaml`.
+
+---
+
+## Artifacts and retention (authoritative: `framework/core/artifact-retention.md`)
+
+| Class | Meaning |
 | --- | --- |
-| project setup or milestone bootstrapping | `framework/core/bootstrap.md` |
-| bootstrap prompt wording | `framework/prompts/bootstrap-prompts.md` |
-| automated checks or profiles | `framework/core/modules.md` |
-| machine-readable contracts and schemas | `docs/software-reference.md` |
-| term lookup only | `docs/glossary.md` |
+| `immutable` | Written once; cannot be altered after closing |
+| `versioned` | Updated by creating new versions; old versions remain |
+| `mutable` | Freely updated during active work |
 
-## Do not load by default
+Closed phase outputs and human decision records are always `immutable`.
 
-These files are reference or archive material and should stay out of the standard
-context unless the task explicitly asks for them:
+---
 
-- `docs/decisions/`
-- `docs/examples/`
-- `docs/methodology.md`
-- `docs/reproducibility.md`
-- `docs/use-cases.md`
-- `docs/variants/`
-- `archive/`
+## Policy files (authoritative: `governance/policies/`)
 
-## Runtime rules
+Machine-readable operative forms of governance rules:
 
-1. Prefer the default runtime set over broad repository loading.
-2. Do not load `docs/decisions/` for ordinary execution; use it only for audits,
-   historical traceability, or change review.
-3. If a milestone is already closed, load its compressed summary artifact rather than
-   all full phase outputs.
-4. Use `docs/software-reference.md` only when an implementation needs schemas,
-   state-machine rules, or policy vocabulary.
-5. Use `README.md` for human onboarding, not as runtime context.
+| File | Governs |
+| --- | --- |
+| `severity-policy.yaml` | Severity levels and category overrides |
+| `human-decision-policy.yaml` | Human decision triggers and format |
+| `rework-policy.yaml` | Rework conditions, limit, escalation |
+| `approval-policy.yaml` | Milestone plan approval artifact |
+| `scope-policy.yaml` | Scope declaration and violation handling |
 
-## Escalation map
+Action vocabulary: `allow` | `allow_with_notes` | `rework` | `escalate` | `block` | `human_decision`
 
-- Setup task: add `framework/core/bootstrap.md`
-- Prompt authoring task: add `framework/prompts/bootstrap-prompts.md`
-- Compliance or automation task: add `framework/core/modules.md`
-- Contract or parser implementation task: add `docs/software-reference.md`
-- Terminology dispute: add `docs/glossary.md`
+---
 
-## Source of truth
+## Module system (authoritative: `framework/core/modules.md`)
 
-The authoritative content still lives in the referenced core, governance, and policy
-files. This document exists to keep runtime context small and predictable.
+Modules are self-contained checks that run during one or more phases. Each module:
+- receives input artifacts
+- produces structured findings with severity levels
+- maps to the governance matrix (blocking or advisory per phase)
+
+Default profile: `standard`. Override in safety boundaries with `active-profile: <name>`.
+
+---
+
+## Standard phase output format (authoritative: `framework/core/deliverables.md`)
+
+Every phase output must contain:
+- Status (in progress / complete / blocked / awaiting human decision)
+- Input Summary
+- Artifacts (with retention class)
+- Risks and Assumptions (with severity labels)
+- Next Step
+
+Deploy phase adds: Implementation Summary, Files Changed, Proofs, Acceptance Checklist.
+
+---
+
+## Runtime loading (authoritative: `runtime/AI_BIOS.md`, `runtime/file-registry.yaml`)
+
+Use runtime cards as the default loading surface:
+
+- `runtime/cards/core-rules.md`
+- `runtime/cards/phase-map.md`
+- `runtime/cards/deliverables-min.md`
+- `runtime/cards/governance-min.md`
+
+Load route cards for `bootstrap`, `discover`, `apply`, `deploy`, `monitor`, or
+`human_decision`. Full framework and governance documents are on-demand references,
+not the default runtime load.
+
+Never auto-load: `docs/examples/*`, `docs/glossary.md`, `docs/methodology.md`,
+`docs/software-reference.md`.
+
+## Bootstrap sequence (authoritative: `framework/core/bootstrap.md`)
+
+1. Project brief
+2. Safety boundaries
+3. Scope declaration
+4. Milestone plan
+5. Plan approval (immutable artifact — first artifact of the project)
+6. Working mode
+7. Discover for M1
+
+Operational prompt templates for each step (two-phase setup, prompt chain through M1 Apply)
+are in `framework/core/bootstrap.md` under "Operational prompt templates".
+
+---
+
+## Key file index
+
+| What you need | Where to find it |
+| --- | --- |
+| Phase definitions | `framework/core/phases.md` |
+| Milestone fields | `framework/core/milestones.md` |
+| Phase output format | `framework/core/deliverables.md` |
+| Bootstrap sequence | `framework/core/bootstrap.md` |
+| Module interface | `framework/core/modules.md` |
+| Artifact retention | `framework/core/artifact-retention.md` |
+| Severity scale | `governance/severity-framework.md` |
+| Human decision triggers | `governance/guardrails.md` |
+| Governance matrix | `governance/governance-matrix.md` |
+| Rework rules | `governance/rework-and-escalation.md` |
+| Policy files | `governance/policies/` |
+| Human decision template | `framework/templates/human-decision-record.md` |
+| Discover output template | `framework/templates/discover-output.md` |
+| Apply output template | `framework/templates/apply-output.md` |
+| Rework plan template | `framework/templates/rework-plan.md` |
+| Glossary | `docs/glossary.md` |
+| Software integration guide | `docs/software-reference.md` |
+| Methodology overview | `docs/methodology.md` |
+| Quality criteria | `governance/document-quality.md` |
+| Change process | `governance/framework-change-process.md` |

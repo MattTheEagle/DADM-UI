@@ -1,7 +1,7 @@
 
 ## Safety boundaries
 
-- which areas may be changed: Alles im Projektordner, Projektordner/.main-framework darf nur gelesen werden und durch "Beende Workflow" Buttontrigger gelöscht werden
+- which areas may be changed: Alles im Projektordner, Projektordner/.main-framework darf nur gelesen werden 
 
 - which areas are off limits: Alles außerhalb des Projektordners Ausnahme: DADM-UI/.main-framework
 

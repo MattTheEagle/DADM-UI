@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": [
+      "Edit(/home/matt/Coding/**)",
+      "Write(/home/matt/Coding/**)",
+      "Read",
+      "Glob",
+      "Bash(python:*)",
+      "Bash(pip:*)",
+      "Bash(grep:*)",
+      "Bash(git:*)",
+      "Bash(ls:*)",
+      "Bash(find:*)"
+    ],
+    "additionalDirectories": [
+      "/home/matt/Coding"
+    ]
+  }
+}
