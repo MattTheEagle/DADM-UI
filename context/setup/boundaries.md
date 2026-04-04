@@ -1,9 +1,9 @@
 
 ## Safety boundaries
 
-- which areas may be changed: Alles im Projektordner, Projektordner/.main-framework darf nur gelesen werden 
+- which areas may be changed: Alles im Projektordner, Projektordner/.dadm-main-framework darf nur gelesen werden 
 
-- which areas are off limits: Alles außerhalb des Projektordners Ausnahme: DADM-UI/.main-framework
+- which areas are off limits: Alles außerhalb des Projektordners Ausnahme: DADM-UI/.dadm-main-framework
 
 - whether dependency changes are allowed: Ja, nur offizielle Quellen, braucht approval
 

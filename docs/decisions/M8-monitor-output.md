@@ -2,58 +2,66 @@ artifact: monitor-output
 milestone: M8
 phase: MONITOR
 status: complete
-date: 2026-03-27
+date: 2026-04-01
 
----
+## input_summary
 
-## Validation Summary
+- Deploy-Artefakt: [M8-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M8-deploy-output.md)
+- Gepruefte Dateien:
+  - [state_machine.py](/home/matt/Coding/DADM-UI/src/state_machine.py)
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+  - [auto_run_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/auto_run_screen.py)
 
-Alle 4 Acceptance Criteria bestätigt. Keine Regression.
+## validation_result
 
----
+- Ergebnis: M8-Ziele fuer den Review-Freigabefluss sind umgesetzt.
+- Befund: keine offenen `medium+` Findings fuer M8-Abschluss.
+- AC-Status:
+  - AC-M8-01: erfuellt
+  - AC-M8-02: erfuellt
+  - AC-M8-03: erfuellt
+  - AC-M8-04: erfuellt
 
-## Acceptance Checklist
+## evidence_summary
 
-| AC | Kriterium | Methode | Ergebnis |
+- Zentraler Review-Guard:
+  - `StateMachine` blockiert `PHASE_OUTPUT_APPROVED` in `Review`, wenn `approved_by_human=False`.
+- Vereinheitlichter Freigabevertrag:
+  - Phase-Freigaben und Monitor-Endoptionen laufen ueber denselben `PHASE_OUTPUT_APPROVED`-Event mit Payload (`approved_by_human`, `approval_action`).
+- Monitor-Endoptionen verifiziert:
+  - `next_milestone` mit `has_more=true` fuehrt zu `DISCOVER`.
+  - `complete_workflow` mit `has_more=false` fuehrt zu `COMPLETED`.
+- Review-Artefakt verifiziert:
+  - Isolierter Test von `_write_review_approval(...)` erzeugt `review-approval-M1-DISCOVER.md` mit korrekter Action/Output-Referenz.
+- Technischer Nachweis:
+  - `python3 -m py_compile src/state_machine.py src/ui/main_window.py src/ui/screens/auto_run_screen.py src/bridge/prompt_builder.py` (ok)
+
+## residual_findings
+
+| # | Finding | Severity | Blocking |
 |---|---|---|---|
-| AC-M8-01 | Alle vier Optionen wählbar, korrekt in Datei geschrieben | Code Review: `QRadioButton` für approve/reject/modify/defer; `_write_human_decision` schreibt `decision: {decision}` | PASS |
-| AC-M8-02 | approve → nächster Zustand | Code Review: `_on_human_decision_submitted` ruft `sm.send(HUMAN_DECISION_SUBMITTED)` | PASS |
-| AC-M8-03 | reject/modify → Rework-Prompt, max. 2 Versuche | Code Review + Simulation: `_start_rework`, `_rework_counts[phase] <= 2`; Rework-Prompt enthält bisherigen Phase-Output und `Versuch {n}` | PASS |
-| AC-M8-04 | defer → AWAITING_HUMAN bleibt, kein State-Wechsel | Code Review: `_on_human_decision_deferred` sendet kein `HUMAN_DECISION_SUBMITTED` | PASS |
+| F1 | Kein interaktiver Qt-UI-Klicktest im laufenden GUI-Prozess ausgefuehrt; Verifikation basiert auf Sequenz- und Isolations-Tests. | low | no |
 
----
+## artifacts
 
-## Regression Check
+| artifact | path | retention_class |
+|---|---|---|
+| discover-output | `docs/decisions/M8-discover-output.md` | immutable |
+| apply-output | `docs/decisions/M8-apply-output.md` | immutable |
+| deploy-output | `docs/decisions/M8-deploy-output.md` | immutable |
+| monitor-output | `docs/decisions/M8-monitor-output.md` | immutable |
 
-| Komponente | Ergebnis |
-|---|---|
-| `_write_human_decision` hardcoded `approve` entfernt | PASS — `str.replace` setzt `{decision}` korrekt für alle 4 Optionen |
-| `_rework_counts` Reset in `_on_next_milestone` | PASS |
-| `build_prompt` bestehende Aufrufe (kein `**kwargs`) | PASS — keine breaking change |
-| Alle Imports | PASS |
+## risks_and_assumptions
 
----
+| # | Description | Severity |
+|---|---|---|
+| R1 | Review-Freigabe-Artefakte werden pro Milestone/Phase ohne History-Suffix geschrieben (letzter Stand gewinnt). | low |
+| R2 | Bei explizitem `Workflow abschließen` im Monitor kann ein Projekt vorzeitig beendet werden, auch wenn weitere Milestones geplant sind. | low |
 
-## Decision Log
+## recommendation
 
-```
-date: 2026-03-27
-decision: deferred Signal statt reject() für defer-Option
-reason: QDialog.reject() signalisiert "abgebrochen" — semantisch falsch für defer.
-        Eigenes Signal lässt Dialog offen und kommuniziert Intent klar.
-decided-by: agent
-refs: M8-apply-output.md §Q2
-```
+start_next_milestone
 
----
+## next_step
 
-## Milestone Plan V2 — Status
-
-| Milestone | Status |
-|---|---|
-| M5 — Bridge Foundation | abgeschlossen |
-| M6 — Phase Prompts Discover & Apply | abgeschlossen |
-| M7 — Phase Prompts Deploy & Monitor + Milestone-ID + Plan-Generierung | abgeschlossen |
-| M8 — Human Decision vollständig | abgeschlossen |
-
-Alle Milestones aus MILESTONE_PLAN_V2.md abgeschlossen.
+M9 Discover starten, um Auto-Run/Analyse-Durchlaufsteuerung gegen den neuen Review-Guard und die Event-Payloads abzugrenzen.

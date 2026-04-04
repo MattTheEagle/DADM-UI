@@ -2,68 +2,69 @@ artifact: monitor-output
 milestone: M7
 phase: MONITOR
 status: complete
-date: 2026-03-27
+date: 2026-04-01
 
----
+## input_summary
 
-## Validation Summary
+- Deploy-Artefakt: [M7-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M7-deploy-output.md)
+- Gepruefte Implementierung:
+  - [state_machine.py](/home/matt/Coding/DADM-UI/src/state_machine.py)
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+  - [prompt_builder.py](/home/matt/Coding/DADM-UI/src/bridge/prompt_builder.py)
 
-Alle 6 Acceptance Criteria bestätigt. Keine Regression.
+## validation_result
 
----
+- Ergebnis: M7-Ziele sind erreicht, der Event-Vertrag ist explizit und technisch abgesichert.
+- Befund: keine offenen `medium+` Findings fuer M7-Abschluss.
+- AC-Status:
+  - AC-M7-01: erfuellt
+  - AC-M7-02: erfuellt
+  - AC-M7-03: erfuellt
+  - AC-M7-04: erfuellt
+  - AC-M7-05: erfuellt
 
-## Acceptance Checklist
+## evidence_summary
 
-| AC | Kriterium | Methode | Ergebnis |
+- Vertragsmodell:
+  - `WorkflowEvent` enthaelt `USER_MESSAGE_SUBMITTED`, `MILESTONE_PLAN_SAVED`, `PHASE_CHANGED`.
+  - `send(event, payload)` validiert Event-spezifische Payloads.
+- Idempotenz und Guards:
+  - Duplicate-Guard aktiv fuer `PHASE_OUTPUT_APPROVED` und `HUMAN_DECISION_SUBMITTED`.
+  - Monitor-Check: zweites identisches `HUMAN_DECISION_SUBMITTED` wird verworfen (`False`).
+- Workflow-Trigger:
+  - `PHASE_CHANGED` wird bei Phasenwechsel erzeugt und an Prompt-Start uebergeben.
+  - `MILESTONE_PLAN_SAVED` wird nach Planpersistenz gesendet.
+- Prompt-Determinismus:
+  - `build_prompt(..., trigger={...})` enthaelt in allen relevanten Phasen den Block `# Workflow Trigger`.
+- Technische Integritaet:
+  - `python3 -m py_compile src/state_machine.py src/ui/main_window.py src/bridge/prompt_builder.py` (ok)
+
+## residual_findings
+
+| # | Finding | Severity | Blocking |
 |---|---|---|---|
-| AC-M7-01 | Vollständiger Zyklus (4 Phasen) läuft durch, alle Outputs in `docs/decisions/` | Code Review + Simulation: `_save_phase_output` greift nach jedem `finished` (Exit 0) für alle 4 Phasen | PASS |
-| AC-M7-02 | Milestone-ID M1 → M2 nach erstem Zyklus | Simulation: `_completed_milestones += 1`, `f"M{completed+1}"` → "M2" ✓, "M3" ✓ | PASS |
-| AC-M7-03 | Alle vier Phase-Output-Dateien nach einem Zyklus | Code Review: `_save_phase_output` schreibt `{milestone_id}-{phase.lower()}-output.md` für alle Phasen | PASS |
-| AC-M7-04 | Monitor-Prompt enthält Deploy-Output | Simulation: `build_prompt(..., "MONITOR", "M1")` liest `M1-deploy-output.md` — Inhalt im Prompt vorhanden | PASS |
-| AC-M7-05 | "Generiere Plan" startet Claude, live Output in Milestones-Screen | Code Review: `append_plan` live-feed, `set_running` steuert Button + readOnly | PASS |
-| AC-M7-06 | `_milestone_count` korrekt aus generiertem Plan | Simulation: 3 Headings → 3; leer → 1 (Fallback); falsches Level → 1 | PASS |
+| F1 | Kein interaktiver Qt-UI-Endtest (echte Klickfolge in laufender GUI) im Monitor ausgefuehrt; Absicherung basiert auf Sequenztests + Codepfadnachweis. | low | no |
 
----
+## artifacts
 
-## Regression Check
+| artifact | path | retention_class |
+|---|---|---|
+| discover-output | `docs/decisions/M7-discover-output.md` | immutable |
+| apply-output | `docs/decisions/M7-apply-output.md` | immutable |
+| deploy-output | `docs/decisions/M7-deploy-output.md` | immutable |
+| monitor-output | `docs/decisions/M7-monitor-output.md` | immutable |
 
-| Komponente | Ergebnis |
-|---|---|
-| `CliRunner` / `_on_abort` / `deleteLater` | keine Regression |
-| `_save_phase_output` / `_phase_data` | keine Regression |
-| `set_has_more_milestones` in `_on_plan_approved` | korrekt gesetzt |
-| Alle Imports (MainWindow, PhaseScreen, MilestonesScreen, StateMachine) | PASS |
+## risks_and_assumptions
 
----
+| # | Description | Severity |
+|---|---|---|
+| R1 | Event-Vertrag ist nun strikt; externe/alte Call-Sites ohne Payload muessen angepasst werden, falls zukuenftig weitere Aufrufer hinzukommen. | low |
+| R2 | Trigger-Block vergroessert Promptlaenge und kann bei sehr grossem Kontext das Tokenbudget belasten. | low |
 
-## Carried-forward Risks
+## recommendation
 
-| # | Beschreibung | Severity | Ziel |
-|---|---|---|---|
-| R1 | ANSI-Escape-Codes im CLI-Output | low | M8 |
-| R2 | `_phase_data` Input-Seite nicht aus Datei geladen | low | M8 |
+start_next_milestone
 
----
+## next_step
 
-## Decision Log
-
-```
-date: 2026-03-27
-decision: _count_milestones Fallback max(1, count) statt 0
-reason: Plan ohne ## M{n} Headings darf Workflow nicht blockieren — ein Milestone angenommen.
-decided-by: agent
-refs: M7-apply-output.md §R1
-```
-
-```
-date: 2026-03-27
-decision: _milestone_count in _on_plan_runner_finished UND _on_plan_approved gesetzt
-reason: Plan kann vor Bestätigung manuell bearbeitet werden — finale Zählung bei Bestätigung.
-decided-by: agent
-```
-
----
-
-## Next Step
-
-M8 — Human Decision: vollständige Option-Auswahl (approve/reject/modify/defer) + Rework-Prompt.
+M8 Discover starten, um den Review-Modus-Freigabefluss (`Output bestaetigen` pro Phase, Monitor-Endoptionen) auf Vertragskonformitaet und UI-Guards zu pruefen.

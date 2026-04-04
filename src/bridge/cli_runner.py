@@ -1,4 +1,13 @@
+import re
+import shutil
+
 from PySide6.QtCore import QObject, QProcess, Signal
+
+
+# Strips common ANSI escape sequences (CSI/OSC/etc.) from terminal output.
+_ANSI_RE = re.compile(
+    r"(?:\x1B\][^\x07]*(?:\x07|\x1B\\))|(?:\x1B[@-_][0-?]*[ -/]*[@-~])"
+)
 
 
 class CliRunner(QObject):
@@ -16,15 +25,26 @@ class CliRunner(QObject):
             and self._process.state() != QProcess.ProcessState.NotRunning
         )
 
-    def start(self, project_path: str, message: str) -> None:
+    def start(self, project_path: str, message: str, continue_conversation: bool = False) -> None:
         if self.is_running:
+            return
+        if not shutil.which("claude"):
+            self.output_line.emit(
+                "Fehler: 'claude' nicht im PATH gefunden. "
+                "Bitte Claude CLI installieren oder im Modus-Screen auf 'Codex' wechseln."
+            )
+            self.finished.emit(-1)
             return
         self._process = QProcess(self)
         self._process.setWorkingDirectory(project_path)
         self._process.readyReadStandardOutput.connect(self._on_ready_read)
         self._process.readyReadStandardError.connect(self._on_ready_read_stderr)
         self._process.finished.connect(self._on_finished)
-        self._process.start("claude", ["-p", message])
+        if continue_conversation:
+            args = ["-p", "--continue", message]
+        else:
+            args = ["-p", message]
+        self._process.start("claude", args)
 
     def stop(self) -> None:
         if not self._process:
@@ -40,7 +60,9 @@ class CliRunner(QObject):
         raw = self._process.readAllStandardOutput()
         text = bytes(raw).decode("utf-8", errors="replace")
         for line in text.splitlines():
-            self.output_line.emit(line)
+            clean = self._sanitize(line)
+            if clean:
+                self.output_line.emit(clean)
 
     def _on_ready_read_stderr(self) -> None:
         if not self._process:
@@ -48,9 +70,17 @@ class CliRunner(QObject):
         raw = self._process.readAllStandardError()
         text = bytes(raw).decode("utf-8", errors="replace")
         for line in text.splitlines():
-            if "no stdin data received" in line or "piping from a slow command" in line:
+            clean = self._sanitize(line)
+            if not clean:
                 continue
-            self.output_line.emit(line)
+            low = clean.lower()
+            if "no stdin data received" in low or "piping from a slow command" in low:
+                continue
+            self.output_line.emit(clean)
 
     def _on_finished(self, exit_code: int, _exit_status) -> None:
         self.finished.emit(exit_code)
+
+    @staticmethod
+    def _sanitize(line: str) -> str:
+        return _ANSI_RE.sub("", line).strip("\r")

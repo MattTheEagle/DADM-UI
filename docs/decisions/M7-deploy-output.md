@@ -2,61 +2,60 @@ artifact: deploy-output
 milestone: M7
 phase: DEPLOY
 status: complete
-date: 2026-03-27
+date: 2026-04-01
 
----
+## input_summary
 
-## Implementation Summary
+- Apply-Artefakt: [M7-apply-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M7-apply-output.md)
+- Ziel: Event-Vertrag produktiv verifizieren (State Machine + MainWindow-Verdrahtung + Prompt-Trigger)
 
-Plan-Generierung via Claude, Milestone-ID-Tracking und vollständiger Zyklus implementiert.
+## deployment_summary
 
----
+- Event-Vertrag ist aktiv im Laufzeitpfad:
+  - `USER_MESSAGE_SUBMITTED` wird fuer Setup- und Workflow-Senden gesendet.
+  - `MILESTONE_PLAN_SAVED` wird nach Speichern von `milestone-plan.md` gesendet.
+  - `PHASE_CHANGED` wird bei jedem Phasenwechsel gesendet und als Trigger an den Prompt Builder durchgereicht.
+- Zentrale Guard-Mechanik ist aktiv:
+  - Payload-Validierung in `StateMachine.send(event, payload)`.
+  - Idempotenz-Guard fuer `PHASE_OUTPUT_APPROVED` und `HUMAN_DECISION_SUBMITTED`.
+- Prompt Builder verarbeitet Trigger in allen relevanten Phasen:
+  - Setup, Plan, Discover, Apply, Deploy, Monitor, Rework.
 
-## Files Changed
+## files_validated
 
-| Aktion | Datei |
-|---|---|
-| modifiziert | `src/bridge/prompt_builder.py` — `phase == "PLAN"` Handler |
-| modifiziert | `src/ui/screens/milestones_screen.py` — `generate_requested`, `set_running`, `set_error`, `append_plan`, `clear_plan`, "Generiere Plan" Button |
-| modifiziert | `src/ui/main_window.py` — `_count_milestones`, `_milestone_count`, `_completed_milestones`, `_on_plan_generate_requested`, `_on_plan_runner_finished`, `_on_next_milestone`, `_on_plan_approved` |
+- [state_machine.py](/home/matt/Coding/DADM-UI/src/state_machine.py)
+- [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+- [prompt_builder.py](/home/matt/Coding/DADM-UI/src/bridge/prompt_builder.py)
+- [M7-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M7-deploy-output.md)
 
----
+## proofs
 
-## Proofs
+- Syntax:
+  - `python3 -m py_compile src/state_machine.py src/ui/main_window.py src/bridge/prompt_builder.py` (ok)
+- End-to-End State-Machine-Sequenztest:
+  - Erfolgreich durchlaufen: `SETUP -> PLAN_REVIEW -> DISCOVER -> APPLY -> AWAITING_HUMAN -> APPLY -> DEPLOY -> MONITOR -> COMPLETED`.
+  - Nachweis: `HUMAN_DECISION_SUBMITTED` fuehrt korrekt von `AWAITING_HUMAN` zur Rueckkehrphase.
+  - Nachweis: falscher/duplizierter `PHASE_OUTPUT_APPROVED` wird verworfen.
+- Prompt-Trigger-Verifikation:
+  - `build_prompt(..., trigger={...})` enthaelt `# Workflow Trigger` fuer `SETUP`, `PLAN`, `DISCOVER`, `APPLY`, `DEPLOY`, `MONITOR`, `DISCOVER_REWORK`.
+- Verdrahtungsnachweis:
+  - `rg` bestaetigt Nutzung von `WorkflowEvent.USER_MESSAGE_SUBMITTED`, `WorkflowEvent.MILESTONE_PLAN_SAVED`, `WorkflowEvent.PHASE_CHANGED` in MainWindow + StateMachine.
 
-**Import + Logik-Check:**
-```
-_count_milestones("## M1 ...\n## M2 ...\n## M3 ...") → 3   PASS
-_count_milestones("")                                 → 1   PASS (Fallback max(1,...))
-build_prompt(..., "PLAN", "") enthält "Milestone-Plan erstellen"  PASS
-MilestonesScreen.generate_requested Signal vorhanden  PASS
-MainWindow Import OK
-```
+## acceptance_checklist
 
----
+- [x] AC-M7-01: `Senden` ist als fachliches Event im Produktivpfad aktiv.
+- [x] AC-M7-02: `HUMAN_DECISION_SUBMITTED` wird mit strukturiertem Payload verarbeitet.
+- [x] AC-M7-03: Idempotenz- und Payload-Guards greifen in der zentralen State Machine.
+- [x] AC-M7-04: `MILESTONE_PLAN_SAVED` und `PHASE_CHANGED` sind explizite Trigger im Workflow.
+- [x] AC-M7-05: Prompt Builder verarbeitet Trigger deterministisch in allen relevanten Phasen.
 
-## Acceptance Checklist
+## risks_and_assumptions
 
-| AC | Kriterium | Ergebnis |
+| # | Description | Severity |
 |---|---|---|
-| AC-M7-01 | Vollständiger Zyklus (4 Phasen) läuft durch | PASS — DEPLOY/MONITOR Prompts bereits in M6 verdrahtet, `_save_phase_output` greift für alle Phasen |
-| AC-M7-02 | Milestone-ID M1 → M2 nach erstem Zyklus | PASS — `_on_next_milestone` setzt `f"M{_completed_milestones + 1}"` |
-| AC-M7-03 | Alle vier Phase-Output-Dateien nach einem Zyklus | PASS — `_save_phase_output` schreibt alle vier |
-| AC-M7-04 | Monitor-Prompt enthält Deploy-Output | PASS — `prompt_builder` MONITOR liest `{milestone_id}-deploy-output.md` |
-| AC-M7-05 | "Generiere Plan" startet Claude, live Output | PASS — `append_plan` live-feed, `set_running` steuert Button |
-| AC-M7-06 | `_milestone_count` aus generiertem Plan | PASS — `_count_milestones` zählt `## M{n}` Headings, Fallback 1 |
+| R1 | Kein GUI-klickbasierter Volltest mit echter Qt-Session ausgefuehrt; Deploy basiert auf technischen Sequenztests und Verdrahtungsnachweisen. | low |
+| R2 | Trigger-Block vergroessert Prompt-Kontext; bei sehr langen Projektkontexten kann Token-Budget beeinflusst werden. | low |
 
----
+## next_step
 
-## Carry-forward
-
-| # | Beschreibung | Severity | Ziel |
-|---|---|---|---|
-| R1 | ANSI-Escape-Codes im Output | low | M8 |
-| R2 | Input-Seite `_phase_data` nicht aus Datei geladen | low | M8 |
-
----
-
-## Next Step
-
-Monitor: Import-Check, Logik-Verifikation, AC-Checkliste durchlaufen.
+M7 Monitor starten: manueller UI-Durchlauf (Review + Auto-Run) mit Fokus auf Doppelklick-Szenarien, HD-Rueckkehrpfad und sichtbare Fehlermeldungen bei verworfenen Events.

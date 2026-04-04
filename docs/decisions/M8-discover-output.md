@@ -2,76 +2,59 @@ artifact: discover-output
 milestone: M8
 phase: DISCOVER
 status: complete
-date: 2026-03-27
-
----
+date: 2026-04-01
 
 ## Input Summary
 
-- `docs/decisions/MILESTONE_PLAN_V2.md` §M8
-- `docs/decisions/M7-monitor-output.md` (carry-forwards R1 ANSI, R2 Input-Reload)
-- `src/ui/widgets/human_decision_dialog.py` (vollständig gelesen)
-- `src/ui/main_window.py` §_show_human_decision_dialog, _on_human_decision_submitted, _build_human_decision_artifact, _write_human_decision (gelesen)
-- `src/bridge/prompt_builder.py` (gelesen)
-- `.main-framework/framework/templates/rework-plan.md`
-- `.main-framework/framework/templates/human-decision-record.md` (via main_window Artefakt-Builder)
-- `.main-framework/governance/guardrails.md` — Human Decision Triggers, erlaubte Optionen
-- `.main-framework/governance/rework-and-escalation.md` — Rework-Limit (default: 2 Versuche)
-
----
+- M8-Definition aus [MILESTONE_PLAN_V2.md](/home/matt/Coding/DADM-UI/docs/decisions/MILESTONE_PLAN_V2.md)
+- Vorphase: [M7-monitor-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M7-monitor-output.md)
+- Gepruefter Ist-Code:
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+  - [auto_run_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/auto_run_screen.py)
+  - [state_machine.py](/home/matt/Coding/DADM-UI/src/state_machine.py)
 
 ## Current-State Summary
 
-| Item | Status |
-|---|---|
-| `HumanDecisionDialog` | vorhanden — zeigt Artefakt + freies Textfeld, kein Option-Select |
-| `decision`-Feld in geschriebener Datei | hardcoded `"approve"` — M4-R3, nie behoben |
-| `_write_human_decision` | schreibt immer `decision: approve` unabhängig von User-Eingabe |
-| Rework-Prompt nach reject/modify | fehlt komplett |
-| `defer`-Logik (AWAITING_HUMAN bleibt) | fehlt — Dialog wird geschlossen, State Machine wechselt immer weiter |
-| `prompt_builder` Rework-Handler | fehlt |
-| Rework-Limit-Tracking | fehlt |
-| `_current_phase` in MainWindow | vorhanden — korrekt gesetzt via `_on_state_changed` |
-
----
+- relevant:
+  - Review-Modus verhindert Auto-Fortschritt: `_on_runner_finished` ruft `_auto_advance(...)` nur auf, wenn `_is_auto_run()` true ist.
+  - In Review sind in Nicht-Monitor-Phasen die Buttons so konfiguriert, dass `Nächste Phase` sichtbar ist und Phasenwechsel ueber `output_approved` erfolgt.
+  - In Monitor-Phase zeigt die UI im Review-Modus entweder:
+    - `Workflow abschließen` (wenn kein weiterer Milestone), oder
+    - `Nächsten Milestone starten` (wenn weitere Milestones vorhanden).
+  - Human-Decision-Eingaben sind in Review-Modus nur im Zustand `AWAITING_HUMAN` aktiv.
+- relevant, aber lueckig:
+  - Review-Freigabe-Logik ist vor allem UI-gesteuert; in der State Machine gibt es keinen expliziten Review-Guard.
+  - Im Monitor mit weiteren Milestones wird der Wechsel ueber `next_milestone_requested` ausgelost, nicht ueber denselben `output_approved`-Pfad wie in anderen Phasen.
+  - Damit ist der Freigabevertrag semantisch uneinheitlich (`Output bestaetigen` vs. `Naechsten Milestone starten`).
 
 ## Inventory
 
-| # | Name | Beschreibung | Ort | Status |
+| # | Name | Description | Location | Status |
 |---|---|---|---|---|
-| I1 | `HumanDecisionDialog` | QDialog, Signal `decision_submitted(str)`, freies Textfeld | `src/ui/widgets/human_decision_dialog.py` | vorhanden, erweiterbar |
-| I2 | `_write_human_decision(text)` | Schreibt Artefakt-Datei, decision hardcoded "approve" | `src/ui/main_window.py:367` | vorhanden, buggy |
-| I3 | `_on_human_decision_submitted(text)` | Ruft _write_human_decision + sm.send(HUMAN_DECISION_SUBMITTED) | `src/ui/main_window.py:346` | vorhanden |
-| I4 | `_show_human_decision_dialog()` | Erzeugt und öffnet Dialog | `src/ui/main_window.py:340` | vorhanden |
-| I5 | `WorkflowEvent.HUMAN_DECISION_SUBMITTED` | Wechselt von AWAITING_HUMAN zurück zu `_return_state` | `src/state_machine.py:110` | vorhanden |
-| I6 | `rework-plan.md` Template | Struktur für Rework-Prompt | `.main-framework/framework/templates/rework-plan.md` | vorhanden |
-| I7 | Rework-Limit | 2 Versuche pro Finding per Phase (default) | `governance/rework-and-escalation.md` | dokumentiert |
-| I8 | `QButtonGroup` / `QRadioButton` | PySide6-Widgets für Option-Auswahl | PySide6.QtWidgets | verfügbar |
-
----
+| I1 | Review-Modus-Erkennung | `_is_auto_run()` trennt Review von Auto/Analyse | `src/ui/main_window.py` | present |
+| I2 | Review Auto-Advance Guard | Kein automatischer Phasenwechsel in Review | `src/ui/main_window.py` | present |
+| I3 | Phase-Approve Signal | `output_approved` loest Freigabe fuer Phase aus | `src/ui/screens/auto_run_screen.py`, `src/ui/main_window.py` | present |
+| I4 | Monitor-Endoptionen UI | `Workflow abschließen` vs `Nächsten Milestone starten` | `src/ui/screens/auto_run_screen.py` | present |
+| I5 | Next-Milestone-Pfad | eigener Handler `_on_next_milestone` statt `output_approved` | `src/ui/main_window.py` | present |
+| I6 | State-Transition auf Approve | `PHASE_OUTPUT_APPROVED` mit Payload-Guard | `src/state_machine.py` | present |
+| I7 | Human-Decision Guard (Review) | Eingabe in Review nur bei `AWAITING_HUMAN` | `src/ui/screens/auto_run_screen.py`, `src/ui/main_window.py` | present |
 
 ## Risks and Assumptions
 
-| # | Beschreibung | Severity | Blocking |
+| # | Description | Severity | Blocking |
 |---|---|---|---|
-| R1 | `defer` muss Dialog offen halten oder erneut öffnen — QDialog.exec() blockiert; bei defer darf `accept()` nicht gerufen werden, stattdessen Dialog-Instanz persistent halten | medium | ja |
-| R2 | Rework-Prompt startet neuen CLI-Lauf in derselben Phase — State Machine bleibt in AWAITING_HUMAN während Rework läuft, kein extra State verfügbar | medium | nein — Lösung in Apply |
-| R3 | ANSI-Escape-Codes im Output (carry-forward M6/M7) | low | nein |
-| R4 | Rework-Limit-Tracking: `_rework_counts` muss bei Milestone-Wechsel zurückgesetzt werden | low | nein |
-
----
+| R1 | Review-Freigabe ist nicht zentral (State Machine), sondern UI-zentriert; alternative Aufrufer koennten Guards umgehen. | medium | yes |
+| R2 | Monitor-Freigabe ist fuer `has_more_milestones=true` semantisch vom restlichen `Output bestaetigen`-Pfad getrennt. | medium | yes |
+| R3 | Kein dedizierter Nachweis, dass Monitor-Auswahl explizit als menschliche Freigabe protokolliert wird (nur Transition + UI-Aktion). | low | no |
 
 ## Open Questions
 
-| # | Frage | Priorität | Owner |
+| # | Question | Priority | Owner |
 |---|---|---|---|
-| Q1 | Bei `reject`/`modify`: Rework-Prompt direkt starten oder erst State zurücksetzen? | important | agent → Apply |
-| Q2 | `defer`: Dialog-Fenster persistent oder bei nächster AWAITING_HUMAN-Aktivierung neu erzeugen? | important | agent → Apply |
-
-**Antwort Q2:** Neu erzeugen — einfacher, kein persistenter Dialog-State. Bei `defer` wird `HUMAN_DECISION_SUBMITTED` nicht gesendet; State bleibt AWAITING_HUMAN. Nächster Trigger (z.B. erneuter Klick auf "Entscheidung treffen") öffnet Dialog neu. Gilt als geklärt.
-
----
+| Q1 | Soll in Monitor (mit weiteren Milestones) die Aktion `Nächsten Milestone starten` intern als `Output bestaetigen`-Freigabe vereinheitlicht werden? | blocking | human |
+| Q2 | Soll der Review-Guard zusaetzlich in der State Machine verankert werden (z. B. Mode-aware Gate), oder reicht UI-Gating? | important | human |
+| Q3 | Soll fuer Review-Freigaben ein explizites Freigabe-Artefakt je Phase erzeugt werden? | nice-to-have | human |
 
 ## Next Step
 
-Apply: Option-Select (Radio-Buttons) in Dialog, `decision`-Feld korrekt schreiben, reject/modify → Rework-Prompt, defer → kein State-Wechsel, Rework-Limit-Tracking designen.
+In `M8 Apply` den Review-Freigabevertrag vereinheitlichen: konsistente Freigabe-Events je Phase (inkl. Monitor-Endoptionen), plus optionaler zentraler Guard in der State Machine.

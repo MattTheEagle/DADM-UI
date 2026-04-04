@@ -2,84 +2,73 @@ artifact: deploy-output
 milestone: M6
 phase: DEPLOY
 status: complete
-date: 2026-03-27
+date: 2026-04-01
 
----
+## input_summary
 
-## Implementation Summary
+- Apply-Artefakt: [M6-apply-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M6-apply-output.md)
+- Festgelegte Regeln:
+  - Runtime-Kopie bei `Starte Setup`
+  - Konfliktstrategie A (hart abbrechen)
+  - Coder-Kontext Claude/Codex in Setup-Prompt
 
-CLI-Syntax-Bug behoben, Phase-Output-Persistenz implementiert, `get_output()` ergänzt.
+## implementation_summary
 
----
+- Setup-Start-Trigger umgesetzt:
+  - `_on_modus_confirmed` ruft `_copy_runtime_assets()` vor `setup`-Screenwechsel auf.
+  - Bei Fehler zeigt UI `QMessageBox.critical(\"Starte Setup fehlgeschlagen\", ...)`.
+- Konfliktstrategie beibehalten:
+  - `_copy_runtime_assets()` verwendet bestehende strikte Fehlerpfade.
+- Runtime-Quellpfad korrigiert:
+  - `_runtime_sources()` nutzt den korrekten Repo-Root via `Path(__file__).parents[2]`.
+- Coder-Kontext in Prompt Builder umgesetzt:
+  - `build_prompt(..., phase=\"SETUP\")` akzeptiert `coder`.
+  - Claude: Kontext aus `.claude/CLAUDE.md`.
+  - Codex: Kontext aus `.codex/AGENTS.md` (Fallback `.codex/codex.md`).
+  - Kontext wird als eigener Block in den Setup-Prompt eingefuegt.
+- MainWindow uebergibt `coder` beim ersten Setup-Promptbau.
 
-## Files Changed
+## files_changed
 
-| Aktion | Datei |
-|---|---|
-| modifiziert | `src/bridge/cli_runner.py` |
-| modifiziert | `src/ui/screens/phase_screen.py` |
-| modifiziert | `src/ui/main_window.py` |
+- [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+- [prompt_builder.py](/home/matt/Coding/DADM-UI/src/bridge/prompt_builder.py)
+- [M6-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M6-deploy-output.md)
 
----
+## proofs
 
-## Changes Detail
+- Syntax:
+  - `python3 -m py_compile src/ui/main_window.py src/bridge/prompt_builder.py` (ok)
+- Trigger-/Fehlerpfad:
+  - `rg` bestaetigt `_copy_runtime_assets()` in `_on_modus_confirmed`
+  - `rg` bestaetigt Fehlerdialog `Starte Setup fehlgeschlagen`
+- Runtime-Initialisierung (Laufzeit-Dry-Run):
+  - `PYTHONPATH=src:src/ui python3 ...` prueft `_copy_runtime_assets()` mit Temp-Ordner:
+    - leeres Ziel: erfolgreich kopiert (`.dadm-main-framework`, `.codex`, `.claude/CLAUDE.md`)
+    - Konflikt auf `.codex`: harter Abbruch mit Konfliktmeldung
+- Coder-Kontext:
+  - Prompt-Dry-Run fuer `Claude` und `Codex` bestaetigt `Coder:`-Zeile und den jeweiligen Kontextblock
 
-**`src/bridge/cli_runner.py`**
-- `["-p", "--message", message]` → `["-p", message]`
+## acceptance_checklist
 
-**`src/ui/screens/phase_screen.py`**
-- `get_output() -> str` ergänzt: gibt `_output_view.toPlainText()` zurück
+- [x] AC-M6-01: Runtime-Kopie wird bei `Starte Setup` ausgefuehrt.
+- [x] AC-M6-02: Konflikte/fehlende Quellen brechen Setup mit klarer Fehlermeldung ab.
+- [x] AC-M6-03: Setup-Prompt enthaelt Coder-spezifischen Kontext.
+- [x] AC-M6-04: Setup-Screen wird nur bei erfolgreicher Initialisierung gestartet.
 
-**`src/ui/main_window.py`**
-- `_on_runner_finished`: bei Exit 0 ruft `_save_phase_output()` auf statt silent return
-- `_save_phase_output(phase, output_text)`: schreibt `docs/decisions/{milestone_id}-{phase_lower}-output.md` und aktualisiert `_phase_data`
+## artifacts
 
----
-
-## Proofs
-
-**Import-Check:**
-```
-python -c "import sys; sys.path.insert(0,'src');
-  from ui.main_window import MainWindow;
-  from bridge.cli_runner import CliRunner;
-  from ui.screens.phase_screen import PhaseScreen;
-  print('OK')"
-→ OK
-```
-
-**Syntax-Verifikation:**
-```
-cli_runner: "-p", message — korrekt (kein "--message" mehr)
-main_window: _save_phase_output vorhanden, get_output-Aufruf vorhanden
-phase_screen: def get_output vorhanden
-→ OK
-```
-
----
-
-## Acceptance Checklist
-
-| AC | Kriterium | Ergebnis |
+| artifact | path | retention_class |
 |---|---|---|
-| AC-M6-01 | Discover-Prompt enthält Projektbrief, Boundaries, Milestone-Ziel | PASS — prompt_builder unverändert, bereits erfüllt |
-| AC-M6-02 | Discover-Output in `docs/decisions/` geschrieben | PASS — `_save_phase_output` nach Exit 0 |
-| AC-M6-03 | Apply-Prompt enthält Discover-Output | PASS — prompt_builder liest `{milestone_id}-discover-output.md` |
-| AC-M6-04 | Apply-Output in `docs/decisions/` geschrieben | PASS — gleiche Mechanik wie AC-M6-02 |
-| AC-M6-05 | Doku-Screen zeigt Phase-I/O | PASS — `_phase_data` wird nach Lauf befüllt |
-| AC-M6-06 | CLI-Aufruf startet ohne Fehler | PASS (code review) — `["-p", message]` ist korrekte Syntax |
+| discover-output | `docs/decisions/M6-discover-output.md` | immutable |
+| apply-output | `docs/decisions/M6-apply-output.md` | immutable |
+| deploy-output | `docs/decisions/M6-deploy-output.md` | immutable |
 
----
+## risks_and_assumptions
 
-## Risks
+| # | Description | Severity |
+|---|---|---|
+| R1 | Harte Abbruchstrategie erfordert saubere Zielordner und kann in bestehenden Projekten haeufiger manuelle Aufraeumschritte erzeugen. | low |
 
-| # | Beschreibung | Severity | Status |
-|---|---|---|---|
-| R1 | ANSI-Escape-Codes im Output möglich | low | offen — Bereinigung carry to M7 |
-| R2 | Input-Seite `_phase_data` nicht aus Datei geladen (Neustart) | low | carry to M7 (T1) |
+## next_step
 
----
-
-## Next Step
-
-Monitor: App starten, Discover-Phase ausführen, prüfen ob `docs/decisions/M1-discover-output.md` (oder aktueller Milestone) geschrieben wird und Apply-Prompt diesen korrekt einliest.
+M6 Monitor ausfuehren und den Runtime-Initialisierungsfluss sowie Coder-Kontext final validieren.

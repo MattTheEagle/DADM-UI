@@ -4,10 +4,10 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Signal
 
-from ui.styles import BTN_NEUTRAL, build_header, make_separator
+from ui.styles import BTN_NEUTRAL, BTN_DANGER, build_header, make_separator
 
 _QUADRANT_STYLE = (
-    "background-color: #181825; border: 1px solid #313244; border-radius: 6px;"
+    "background-color: #1f1f1f; border: 1px solid #3b3b3b; border-radius: 6px;"
 )
 
 
@@ -19,7 +19,7 @@ def _make_quadrant(phase: str) -> tuple[QWidget, QPlainTextEdit]:
     layout.setSpacing(6)
 
     lbl = QLabel(phase)
-    lbl.setStyleSheet("font-size: 14px; font-weight: bold; color: #89b4fa; margin-bottom: 4px;")
+    lbl.setStyleSheet("font-size: 14px; font-weight: bold; color: #dddddd; margin-bottom: 4px;")
     layout.addWidget(lbl)
 
     layout.addWidget(make_separator())
@@ -34,6 +34,7 @@ def _make_quadrant(phase: str) -> tuple[QWidget, QPlainTextEdit]:
 
 class DokuScreen(QWidget):
     back_requested = Signal()
+    abort_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -46,7 +47,10 @@ class DokuScreen(QWidget):
         back_btn = QPushButton("← Zurück zum Workflow")
         back_btn.setStyleSheet(BTN_NEUTRAL)
         back_btn.clicked.connect(self.back_requested)
-        root.addWidget(build_header("Dokumentation", back_btn))
+        abort_btn = QPushButton("Beende Workflow")
+        abort_btn.setStyleSheet(BTN_DANGER)
+        abort_btn.clicked.connect(self.abort_requested)
+        root.addWidget(build_header("Dokumentation", back_btn, abort_btn))
 
         grid_wrapper = QWidget()
         grid_layout = QVBoxLayout(grid_wrapper)

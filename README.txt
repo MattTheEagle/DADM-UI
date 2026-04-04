@@ -77,4 +77,3 @@ QUELLCODE-STRUKTUR
       widgets/
         sidebar.py
         form_screen.py      Basisklasse für Formular-Screens
-        human_decision_dialog.py

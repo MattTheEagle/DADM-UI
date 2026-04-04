@@ -2,56 +2,66 @@ artifact: discover-output
 milestone: M4
 phase: DISCOVER
 status: complete
-date: 2026-03-26
-
----
+date: 2026-04-01
 
 ## Input Summary
 
-- `docs/decisions/M3-monitor-output.md` (closed)
-- `context/ui-plan.md` §Doku, §Human Decision, §Beende Workflow, §Festgelegte Produktentscheidungen
-- `.main-framework/framework/templates/human-decision-record.md` — file format
-- `.main-framework/governance/guardrails.md` — trigger conditions
-
----
+- M4-Definition aus [MILESTONE_PLAN_V2.md](/home/matt/Coding/DADM-UI/docs/decisions/MILESTONE_PLAN_V2.md)
+- Vorphase: [M3-monitor-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M3-monitor-output.md)
+- Gepruefte Navigation/Screens:
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+  - [modus_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/modus_screen.py)
+  - [setup_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/setup_screen.py)
+  - [milestones_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/milestones_screen.py)
+  - [auto_run_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/auto_run_screen.py)
+  - [doku_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/doku_screen.py)
 
 ## Current-State Summary
 
-| Item | Status |
-|---|---|
-| `src/ui/screens/doku_screen.py` | missing |
-| `src/ui/widgets/human_decision_dialog.py` | missing |
-| Doku nav target | present (placeholder in stack) |
-| "Beende Workflow" on phase screens | present (M3) |
-| "Beende Workflow" on setup screens | present (M2) |
-| `docs/decisions/` folder | present |
-
----
+- relevant:
+  - Zentrale Navigation erfolgt ueber `MainWindow._switch_screen(...)`.
+  - `Beende Workflow` ist bereits auf `Setup`, `Setup - Milestones` und `Aktuelle Phase` vorhanden und an `_on_abort` gebunden.
+  - `_on_abort` fuehrt konsistent zur Rueckkehr auf `start`.
+  - Doku-Ruecksprung (`Zurueck zum Workflow`) ist implementiert.
+- relevant, aber lueckig fuer M4-Ziel:
+  - `Modus`-Screen hat aktuell keinen `Beende Workflow`-Button.
+  - `Dokumentation`-Screen hat aktuell keinen `Beende Workflow`-Button.
+- unclear:
+  - Ob auf `Modus` zusaetzlich ein Rueckweg zu `start` gewuenscht ist oder nur globales `Beende Workflow`.
 
 ## Inventory
 
 | # | Name | Description | Location | Status |
 |---|---|---|---|---|
-| I1 | Doku screen spec | 4 sections (Discover/Apply/Deploy/Monitor), each shows Input+Output, "Zurück zum Workflow" | ui-plan.md §Doku | present |
-| I2 | Human Decision spec | Displays last artifact, input field, "Sende Entscheidung" | ui-plan.md §Human Decision | present |
-| I3 | Human Decision file path | `docs/decisions/human-decision-[milestone-id]-[phase].md` | ui-plan.md §Human Decision | present |
-| I4 | Human Decision template | 12-field YAML block | human-decision-record.md | present |
-| I5 | AWAITING_HUMAN state | Already in state machine; HUMAN_DECISION_REQUIRED / HUMAN_DECISION_SUBMITTED | state_machine.py | present |
-| I6 | "Zurück zum Workflow" | Returns to active workflow screen (_current_screen before doku) | ui-plan.md §Button-Logik | present |
-| I7 | Doku is read-only | Fixed product decision | ui-plan.md §Festgelegte Produktentscheidungen | present |
+| I1 | Navigation Hub | Screenwechsel via `_switch_screen` | `src/ui/main_window.py` | present |
+| I2 | Global Abort Handler | `_on_abort` stoppt Workflow und wechselt zu `start` | `src/ui/main_window.py` | present |
+| I3 | Setup Abort Binding | `abort_requested -> _on_abort` | `src/ui/main_window.py`, `src/ui/screens/setup_screen.py` | present |
+| I4 | Milestones Abort Binding | `abort_requested -> _on_abort` | `src/ui/main_window.py`, `src/ui/screens/milestones_screen.py` | present |
+| I5 | Working Abort Binding | `abort_requested -> _on_abort` | `src/ui/main_window.py`, `src/ui/screens/auto_run_screen.py` | present |
+| I6 | Modus Abort UI | `Beende Workflow`-Button | `src/ui/screens/modus_screen.py` | missing |
+| I7 | Doku Abort UI | `Beende Workflow`-Button | `src/ui/screens/doku_screen.py` | missing |
+| I8 | Doku Return | `back_requested -> _on_back_from_doku` | `src/ui/main_window.py`, `src/ui/screens/doku_screen.py` | present |
 
----
+## Dependencies
+
+| # | Dependency | Version | Status |
+|---|---|---|---|
+| D1 | PySide6 Signal-Slots | `>=6.5.0` | present |
+| D2 | MainWindow zentrale Event-Verdrahtung | n/a | present |
 
 ## Risks and Assumptions
 
 | # | Description | Severity | Blocking |
 |---|---|---|---|
-| R1 | Doku screen reads phase Input/Output from main window memory — data must be passed in | low | no |
-| R2 | Human Decision dialog: milestone-id tracking not yet implemented — use placeholder "M?" for now | low | no |
-| R3 | "Beende Workflow" already present on all non-Start screens; no gap | info | no |
+| R1 | M4-Akzeptanzkriterium "Beende Workflow auf allen Nicht-Start-Screens" ist aktuell nicht erfuellt (Modus + Doku fehlen). | `medium` | yes |
+| R2 | Uneinheitliche Header-Aktionen koennen zu inkonsistentem Nutzerverhalten fuehren. | `low` | no |
 
----
+## Open Questions
+
+| # | Question | Priority | Owner |
+|---|---|---|---|
+| Q1 | Soll `Dokumentation` gleichzeitig `Zurueck zum Workflow` und `Beende Workflow` im Header anzeigen? | important | human |
 
 ## Next Step
 
-Apply: design DokuScreen, HumanDecisionDialog, main window integration for both.
+In `M4 Apply` die Header-Standardisierung fuer `Modus` und `Dokumentation` festlegen und beide Screens auf den globalen Abort-Flow (`_on_abort`) anbinden.

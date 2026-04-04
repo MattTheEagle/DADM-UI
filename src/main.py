@@ -9,6 +9,8 @@ from ui.main_window import MainWindow, DARK_STYLE
 
 def main() -> None:
     app = QApplication(sys.argv)
+    app.setDesktopFileName("dadm-ui")
+    app.setOrganizationName("DADM")
     app.setApplicationName("DAD-M Framework")
     app.setStyleSheet(DARK_STYLE)
     window = MainWindow()

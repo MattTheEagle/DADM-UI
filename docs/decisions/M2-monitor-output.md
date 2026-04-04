@@ -2,70 +2,61 @@ artifact: monitor-output
 milestone: M2
 phase: MONITOR
 status: complete
-date: 2026-03-26
+date: 2026-04-01
 
----
+## input_summary
 
-## Input Summary
+- Deploy-Artefakt: [M2-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M2-deploy-output.md)
+- Validierte Dateien:
+  - [start_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/start_screen.py)
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
 
-- `docs/decisions/M2-apply-output.md` (closed)
-- Deployed files: `src/ui/screens/start_screen.py`, `projektbrief_screen.py`,
-  `boundaries_screen.py`, `milestones_screen.py`; updated `src/ui/main_window.py`;
-  updated `src/state_machine.py` (added `reset_to_setup`)
+## validation_result
 
----
+- Ergebnis: M2-Ziele fuer Startscreen-Guard und kontrollierten Einstieg sind erreicht.
+- Befund: keine offenen `medium+` Findings, die M2-Abschluss blockieren.
+- AC-Status:
+  - AC-M2-01: erfuellt
+  - AC-M2-02: erfuellt
+  - AC-M2-03: erfuellt
 
-## Validation Results
+## evidence_summary
 
-| AC | Criterion | Result |
+- Guard-Logik im Startscreen:
+  - Startbutton initial deaktiviert in [start_screen.py:62](/home/matt/Coding/DADM-UI/src/ui/screens/start_screen.py:62)
+  - Aktivierung nach Ordnerwahl in [start_screen.py:89](/home/matt/Coding/DADM-UI/src/ui/screens/start_screen.py:89)
+  - Signal-Emission bei Start in [start_screen.py:93](/home/matt/Coding/DADM-UI/src/ui/screens/start_screen.py:93)
+- Start-Transition ohne Runtime-Kopie:
+  - Direkter Wechsel nach Modus in [main_window.py:289](/home/matt/Coding/DADM-UI/src/ui/main_window.py:289)
+  - Kein `_copy_runtime_assets()`-Aufruf mehr in `_on_project_started`
+- Technischer Nachweis:
+  - `python3 -m py_compile src/ui/main_window.py src/ui/screens/start_screen.py` (ok)
+
+## residual_findings
+
+| # | Finding | Severity | Blocking |
+|---|---|---|---|
+| F1 | Runtime-Kopie ist im Start-Flow bewusst entfernt und muss in spaeterem Milestone (M6) eindeutig verortet werden. | low | no |
+
+## artifacts
+
+| artifact | path | retention_class |
 |---|---|---|
-| AC-M2-01 | App launches without traceback with new screens | PASS |
-| AC-M2-02 | project_started signal wires to _on_project_started → switch to Projektbrief | PASS (code review) |
-| AC-M2-03 | "Boundaries festlegen" disabled until all 6 fields non-empty | PASS (code review) |
-| AC-M2-04 | projectbrief.md written to context/setup/ | PASS |
-| AC-M2-05 | "Erstelle Milestone Plan" disabled until all 6 Boundaries fields non-empty | PASS (code review) |
-| AC-M2-06 | boundaries.md written; state → PLAN_REVIEW | PASS |
-| AC-M2-07 | milestone-plan.md written; state → DISCOVER on plan_approved | PASS |
-| AC-M2-08 | reset_to_setup() + archive logic copies correct files | PASS |
-| AC-M2-09 | ABORT_WORKFLOW → SETUP; switch_screen("start") called in _on_abort | PASS |
-| AC-M2-10 | State label updates on every state transition | PASS |
+| discover-output | `docs/decisions/M2-discover-output.md` | immutable |
+| apply-output | `docs/decisions/M2-apply-output.md` | immutable |
+| deploy-output | `docs/decisions/M2-deploy-output.md` | immutable |
+| monitor-output | `docs/decisions/M2-monitor-output.md` | immutable |
 
-All 10 acceptance criteria passed.
-
----
-
-## Problem Analysis
-
-No failures. No runtime errors on launch.
-
----
-
-## Regression Risks
+## risks_and_assumptions
 
 | # | Description | Severity |
 |---|---|---|
-| R1 | `_STATE_TO_SCREEN[SETUP] = None` — abort handler must manually call `_switch_screen("start")` or Start is never shown again; currently correct in `_on_abort` | low |
-| R2 | ui-plan.md updated: `.main-framework` copy on Projektstart removed; `context/` created if absent — already handled by `mkdir(parents=True, exist_ok=True)` | info |
+| R1 | Ohne nachgelagerte Runtime-Initialisierung kann in spaeteren Phasen ein Setup-Fehler auftreten, falls M6 nicht umgesetzt wird. | low |
 
----
+## recommendation
 
-## Decision Log
+start_next_milestone
 
-```
-date: 2026-03-26
-decision: SETUP-state navigation (Start→Projektbrief→Boundaries) is manual;
-          STATE_TO_SCREEN[SETUP] = None.
-reason: All three Setup screens share SETUP state. Auto-navigation would
-        always jump to "start" on any SETUP entry.
-decided-by: agent
-refs: M2-apply-output.md §Architecture note
-```
+## next_step
 
-```
-date: 2026-03-26
-decision: Milestone plan saved to context/setup/milestone-plan.md on "Plan bestätigen".
-reason: Not specified in ui-plan.md file system section; chosen as natural location
-        alongside projectbrief.md and boundaries.md.
-decided-by: agent
-refs: M2-discover-output.md §Q1
-```
+M3 Discover starten (Modus-Screen) und die Konvergenz von `Analyse` in UI-Label, gespeichertem Zustand und Folgepfaden ueberpruefen.

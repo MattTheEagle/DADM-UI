@@ -2,50 +2,70 @@ artifact: monitor-output
 milestone: M9
 phase: MONITOR
 status: complete
-date: 2026-03-27
+date: 2026-04-01
 
----
+## input_summary
 
-## Validation Summary
+- Deploy-Artefakt: [M9-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M9-deploy-output.md)
+- Gepruefte Dateien:
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+  - [auto_run_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/auto_run_screen.py)
+  - [prompt_builder.py](/home/matt/Coding/DADM-UI/src/bridge/prompt_builder.py)
+  - [state_machine.py](/home/matt/Coding/DADM-UI/src/state_machine.py)
 
-Alle 5 Acceptance Criteria bestätigt. Keine Regression.
+## validation_result
 
----
+- Ergebnis: M9-Ziele fuer Auto-Run/Analyse-Durchlaufsteuerung sind umgesetzt.
+- Befund: keine offenen `medium+` Findings fuer M9-Abschluss.
+- AC-Status:
+  - AC-M9-01: erfuellt
+  - AC-M9-02: erfuellt
+  - AC-M9-03: erfuellt
+  - AC-M9-04: erfuellt
 
-## Acceptance Checklist
+## evidence_summary
 
-| AC | Kriterium | Methode | Ergebnis |
+- HD-Stop robustifiziert:
+  - `EVENT:HUMAN_DECISION_REQUIRED` wird erkannt; optionales `EVENT_DATA` JSON wird geparst.
+  - Legacy-Fallback auf bestehende String-Patterns bleibt aktiv.
+- Race-Condition-Schutz:
+  - `run_id` wird pro Phasen-/Rework-Run vergeben.
+  - `_on_runner_finished` ignoriert stale callbacks mit nicht aktiver `run_id`.
+- Auto/Analyse Submit-Verhalten:
+  - Submit ist standardmaessig deaktiviert.
+  - Submit wird nur bei `AWAITING_HUMAN` aktiviert.
+- Prompt-Vertrag:
+  - Marker-Anweisung fuer Human Decision in DISCOVER/APPLY/DEPLOY/MONITOR/REWORK integriert.
+- Technischer Nachweis:
+  - `python3 -m py_compile src/ui/main_window.py src/ui/screens/auto_run_screen.py src/bridge/prompt_builder.py src/state_machine.py` (ok)
+
+## residual_findings
+
+| # | Finding | Severity | Blocking |
 |---|---|---|---|
-| AC-M9-01 | PhaseScreen enthält keinen Input-Bereich, keinen "Input freigeben"-Button | Code Review: `_input_view`, `_input_approve_btn`, `_run_btn`, `input_approved` Signal fehlen in phase_screen.py | PASS |
-| AC-M9-02 | Wechsel auf DISCOVER-Screen startet Claude automatisch ohne Button-Klick | Code Review: `_on_state_changed` prüft `new in _PHASE_STATES` → `_start_phase(new.value)` | PASS |
-| AC-M9-03 | `PHASE_INPUT_APPROVED` und `PHASE_INPUT_READY` nicht in State Machine | Grep: kein Treffer für `PHASE_INPUT` in `src/` | PASS |
-| AC-M9-04 | `■ Stopp` und `Output bestätigen` funktionieren unverändert | Code Review: `_stop_btn` → `stop_requested` → `_on_stop_requested`; `_output_btn` → `output_approved` → `PHASE_OUTPUT_APPROVED` | PASS |
-| AC-M9-05 | DokuScreen zeigt nur Output je Phase | Code Review: `_input_views` entfernt, `set_phase_data(phase, output_text)` vereinfacht | PASS |
+| F1 | Legacy-Fallback bleibt aktiv und erhaelt temporaer zwei HD-Erkennungspfade. | low | no |
+| F2 | Kein kompletter End-to-End-Live-Run mit echtem CLI-Agent-Ausgabeprotokoll im Monitor ausgefuehrt; Verifikation erfolgte ueber gezielte Funktions-/Screen-Tests. | low | no |
 
----
+## artifacts
 
-## Regression Check
+| artifact | path | retention_class |
+|---|---|---|
+| discover-output | `docs/decisions/M9-discover-output.md` | immutable |
+| apply-output | `docs/decisions/M9-apply-output.md` | immutable |
+| deploy-output | `docs/decisions/M9-deploy-output.md` | immutable |
+| monitor-output | `docs/decisions/M9-monitor-output.md` | immutable |
 
-| Komponente | Ergebnis |
-|---|---|
-| `_start_rework` — ruft CliRunner direkt, kein Signal | PASS — bleibt eigenständig, kein `_on_run_requested` Aufruf nötig |
-| `_on_abort` — ruft `screen.reset()` auf | PASS — `reset()` ohne `_input_view` funktioniert |
-| `_on_next_milestone` — setzt `_phase_data[phase] = ""` | PASS — neuer `dict[str, str]` Typ korrekt |
-| `_on_doku_requested` — ruft `set_phase_data(phase, out)` | PASS — vereinfachte Signatur korrekt |
-| `stop_requested` Signal verbleibt in PhaseScreen | PASS — `_connect()` verdrahtet es mit `_on_stop_requested` |
-| Alle Imports in main_window.py | PASS — `WorkflowEvent.PHASE_INPUT_APPROVED` nicht mehr importiert (war nur via Enum-Zugriff) |
+## risks_and_assumptions
 
----
+| # | Description | Severity |
+|---|---|---|
+| R1 | Marker-Vertrag setzt voraus, dass die verwendeten Modelle den Output-Vertrag einhalten. | medium |
+| R2 | Ohne vollstaendigen Live-Run bleibt ein Restrisiko fuer seltene Integrationszeitpunkte zwischen Runner und UI bestehen. | low |
 
-## Milestone Plan V3 — Status
+## recommendation
 
-| Milestone | Status |
-|---|---|
-| M9 — PhaseScreen Input entfernen + Auto-Start | abgeschlossen |
-| M10 — Human Decision Screen | offen |
+start_next_milestone
 
----
+## next_step
 
-## Next Step
-
-M10 Discover: Human Decision Screen (Popup → dedizierter Screen im Stack).
+M10 Discover starten, um den `Aktuelle Phase` Screen gegen den aktualisierten Event-/Runner-Vertrag und die Statusanzeige konsistent zu pruefen.

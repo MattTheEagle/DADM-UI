@@ -10,8 +10,7 @@ from ui.styles import BTN_PRIMARY, BTN_GENERATE, BTN_SECONDARY, BTN_DANGER, buil
 class MilestonesScreen(QWidget):
     plan_approved = Signal(str)
     generate_requested = Signal()
-    back_to_projektbrief = Signal()
-    back_to_boundaries = Signal()
+    back_to_setup = Signal()
     abort_requested = Signal()
 
     def __init__(self, parent=None):
@@ -32,10 +31,10 @@ class MilestonesScreen(QWidget):
         bl.setSpacing(16)
 
         hint = QLabel(
-            "Claude generiert den Milestone-Plan aus Projektbrief und Boundaries. "
+            "AI Coder generiert den Milestone-Plan aus Projektbrief und Boundaries. "
             "Der Plan kann vor der Bestätigung bearbeitet werden."
         )
-        hint.setStyleSheet("color: #a6adc8; font-size: 12px;")
+        hint.setStyleSheet("color: #b9b9b9; font-size: 12px;")
         hint.setWordWrap(True)
         bl.addWidget(hint)
 
@@ -62,15 +61,11 @@ class MilestonesScreen(QWidget):
         bl.addLayout(top_row)
 
         back_row = QHBoxLayout()
-        back_pb = QPushButton("← Projektbrief ändern")
-        back_pb.setStyleSheet(BTN_SECONDARY)
-        back_pb.clicked.connect(self.back_to_projektbrief)
-        back_row.addWidget(back_pb)
+        back_btn = QPushButton("← Setup neu starten")
+        back_btn.setStyleSheet(BTN_SECONDARY)
+        back_btn.clicked.connect(self.back_to_setup)
+        back_row.addWidget(back_btn)
         back_row.addStretch()
-        back_b = QPushButton("← Boundaries ändern")
-        back_b.setStyleSheet(BTN_SECONDARY)
-        back_b.clicked.connect(self.back_to_boundaries)
-        back_row.addWidget(back_b)
         bl.addLayout(back_row)
 
         root.addWidget(body, stretch=1)

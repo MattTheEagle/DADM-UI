@@ -1,186 +1,245 @@
-version: 2
+version: 3
 status: draft
-date: 2026-03-27
-basis: MILESTONE_PLAN_V1.md (M1–M4 completed) + Discover output 2026-03-27
+date: 2026-04-01
+basis: context/ui-plan.md + user refinement (repo scan first, smaller milestones)
 
----
+# Milestone Plan V3
 
-# Milestone Plan V2 — DADM-UI VS Code / Claude Code Bridge
+## M1 - Bestandsaufnahme Bestehender Codebasis
 
-## Ziel
+- goal: Das aktuelle Repository systematisch scannen und jedes relevante Modul in `weiterverwenden`, `umschreiben` oder `loeschen` einordnen.
+- scope:
+  - Inventar von UI-Screens, State-Machine-Integration, Prompt-Builder-Anbindung und Setup-Logik.
+  - Klassifizierung je Datei/Modul: weiterverwenden, umschreiben, loeschen.
+  - Erfassung technischer Gruende und Risiken pro Klassifizierung.
+- constraints:
+  - Keine Codeaenderungen in diesem Meilenstein.
+  - Nur faktenbasierte Ist-Analyse, kein Loesungsdesign.
+- deliverables:
+  - Scan-Artefakt mit Tabelle: `pfad`, `entscheidung`, `begruendung`, `risiko`.
+  - Priorisierte Liste der Umschreibungs- und Loeschkandidaten.
+- acceptance criteria:
+  - Alle zentralen Workflow-Bereiche sind im Scan enthalten.
+  - Jede gelistete Datei hat genau eine Klassifizierung.
+  - Fuer alle `umschreiben`/`loeschen`-Eintraege liegt eine technische Begruendung vor.
+- risks and assumptions:
+  - medium: Versteckte Laufzeitkopplungen koennen bei falscher Loeschklassifikation uebersehen werden.
+  - assumption: Aktueller Stand im Repo repraesentiert den Ziel-Startpunkt.
+- dependencies: none
+- priority: P1
 
-Die DADM-UI wird von einem reinen Showcase-UI zu einem funktionsfähigen DAD-M
-Steuermodul ausgebaut. Eine Bridge zu VS Code über die Claude Code CLI ermöglicht
-es, die vier Workflow-Phasen (Discover, Apply, Deploy, Monitor) tatsächlich durch
-Claude Code auszuführen. Die UI übernimmt die Steuerung, Freigabe und Dokumentation.
+## M2 - Startscreen und Projektstart-Guard
 
----
+- goal: Startscreen mit valider Pfadauswahl und kontrolliertem Einstieg stabil umsetzen.
+- scope:
+  - Text `Bitte waehle einen Ordner fuer dein Projekt aus`.
+  - `Starte Projekt` erst nach gueltiger Pfadauswahl klickbar.
+  - Wechsel von Start zu Modus-Screen.
+- constraints:
+  - Bestehendes UI-Design bleibt erhalten.
+  - Keine Setup-Kopiervorgaenge in diesem Meilenstein.
+- deliverables:
+  - Angepasster Startscreen inkl. Validierungslogik.
+- acceptance criteria:
+  - Ohne Ordnerwahl bleibt `Starte Projekt` deaktiviert.
+  - Mit gueltiger Ordnerwahl funktioniert der Wechsel auf Modus.
+- risks and assumptions:
+  - low: Unterschiedliche Pfadformate je OS koennen Validierung beeinflussen.
+  - assumption: Ordnerauswahl-Komponente ist bereits vorhanden.
+- dependencies: M1
+- priority: P1
 
-## Carried-forward risks (aus M4-Monitor)
+## M3 - Modus-Screen und Modusbenennung
 
-| # | Beschreibung | Severity |
-|---|---|---|
-| R1 | `_phase_data` nur in-memory — kein Datei-I/O | info |
-| R2 | `_current_milestone_id` hardcoded auf "M1" | low |
-| R3 | `decision`-Feld in HumanDecisionDialog immer "approve" | low |
+- goal: Modusauswahl konsistent machen und `Analyze` in `Analyse` umbenennen.
+- scope:
+  - UI-Labels und Auswahlwerte fuer Review, Auto-Run, Analyse.
+  - Persistieren des gewaehlten Modus in den Workflow-Status.
+- constraints:
+  - Noch keine modusabhaengigen Transition-Guards.
+- deliverables:
+  - Korrigierter Modus-Screen und gespeicherter Moduszustand.
+- acceptance criteria:
+  - `Analyse` wird in UI und internem Zustand konsistent genutzt.
+  - Modus bleibt nach Screenwechsel erhalten.
+- risks and assumptions:
+  - low: Altwerte (`Analyze`) koennen in bestehender Logik nachwirken.
+  - assumption: Ein zentraler App-State fuer Modus existiert.
+- dependencies: M2
+- priority: P1
 
----
+## M4 - Basis-Navigation und Workflow-Abbruch
 
-## M5 — Bridge Foundation: Claude Code CLI Integration
+- goal: Verlaessliche Navigation zwischen Kernscreens inklusive globalem `Beende Workflow`.
+- scope:
+  - Screens: Modus, Milestone Setup, Aktuelle Phase, Dokumentation.
+  - `Beende Workflow` auf allen Screens ausser Start.
+  - Ruecksprung auf Start bei Workflow-Ende.
+- constraints:
+  - Keine Event-Vertragsaenderungen in diesem Schritt.
+- deliverables:
+  - Einheitlicher Navigationsfluss fuer alle genannten Wege.
+- acceptance criteria:
+  - `Beende Workflow` ist auf allen Nicht-Start-Screens sichtbar.
+  - Klick auf `Beende Workflow` bringt den Nutzer immer zum Startscreen.
+- risks and assumptions:
+  - medium: Mehrfache Navigationstrigger koennen Doppelwechsel ausloesen.
+  - assumption: Zentrale Navigation-API ist verfuegbar.
+- dependencies: M3
+- priority: P1
 
-**goal:** Die UI kann einen Claude Code CLI-Prozess starten, seinen stdout/stderr
-live anzeigen und dessen Exit-Code auswerten.
+## M5 - Milestone-Setup UI und Setup-Trigger
 
-**scope:**
-- `src/bridge/` (neues Verzeichnis)
-- `src/bridge/__init__.py`
-- `src/bridge/cli_runner.py` — QProcess-Wrapper für `claude` CLI
-- `src/ui/screens/phase_screen.py` — Output-Area von read-only auf live-feed umstellen
-- `src/ui/main_window.py` — Bridge-Instanz einbinden
+- goal: Milestone-Setup-Screen und Start des Setup-Ablaufs sauber bereitstellen.
+- scope:
+  - Grosses Ausgabefeld, kleines Eingabefeld, `Senden`-Button.
+  - `Starte Setup`-Flow aus Modus-Screen in den Setup-Screen.
+- constraints:
+  - Noch keine Dateikopie und kein Runtime-Start.
+- deliverables:
+  - Funktionsfaehiger Milestone-Setup-Screen inkl. Senden-Aktion.
+- acceptance criteria:
+  - UI-Struktur entspricht der Vorgabe aus `ui-plan.md`.
+  - Eingaben koennen ueber `Senden` an den naechsten Verarbeitungsschritt uebergeben werden.
+- risks and assumptions:
+  - low: Uneinheitliche Feldgroessen je Aufloesung.
+  - assumption: Bestehendes Widget-Set unterstuetzt die benoetigten Layouts.
+- dependencies: M4
+- priority: P1
 
-**constraints:**
-- Kein eigener AI-Call — nur `claude` CLI wird als Prozess gestartet.
-- Die CLI wird ausschließlich innerhalb des gewählten Projektordners ausgeführt.
-- Keine neuen Dependencies außer was PySide6 bereits mitbringt (QProcess).
+## M6 - Projektordner-Setup und Runtime-Initialisierung
 
-**deliverables:**
-- `cli_runner.py`: QProcess-basiert, emittiert `output_line(str)`, `finished(int)` Signals.
-- Phase-Screen zeigt live-gestreamten Output in der Output-Area.
-- Start/Stop-Kontrolle: "Starte Claude" Button in der Phase-Screen, während Prozess
-  läuft deaktiviert; nach Abschluss wieder aktiv.
-- Fehlerfall: Exit-Code != 0 wird in der UI als Fehlerstatus angezeigt.
+- goal: Kopierlogik fuer Projektstart und Start von `AI_BIOS` robust umsetzen.
+- scope:
+  - Kopieren von `/.claude/CLAUDE.md`, `/.codex`, `/.dadm-main-framework` in Zielordner.
+  - Laden von `.codex/AGENTS.md` oder `.claude/CLAUDE.md` je Coder-Modus.
+  - Start von `.dadm-main-framework/runtime/AI_BIOS`.
+- constraints:
+  - Fehlerrobuste Dateisystembehandlung (Rechte, vorhandene Dateien, ungueltige Pfade).
+- deliverables:
+  - Setup-Engine fuer Kopiervorgaenge und Runtime-Start mit Fehlerrueckgaben.
+- acceptance criteria:
+  - Alle benoetigten Artefakte werden im Zielordner bereitgestellt oder es gibt eine klare Fehlermeldung.
+  - Runtime-Start von `AI_BIOS` ist fuer den Nutzer nachvollziehbar.
+- risks and assumptions:
+  - high: Ueberschreiben bestehender Zielinhalte.
+  - medium: Plattformunterschiede in Dateirechten.
+  - assumption: Zielordner ist beschreibbar.
+- dependencies: M5
+- priority: P1
 
-**acceptance criteria:**
-- AC-M5-01: `claude --version` Aufruf startet und zeigt Version in Output-Area.
-- AC-M5-02: Stdout-Zeilen erscheinen live (kein Warten auf Prozessende).
-- AC-M5-03: Prozessende (Exit 0) setzt Button-Status korrekt zurück.
-- AC-M5-04: Prozessende (Exit != 0) zeigt Fehlerhinweis in der UI.
-- AC-M5-05: "Beende Workflow" terminiert einen laufenden Prozess sauber.
+## M7 - Event-Vertrag UI <-> State Machine <-> Prompt Builder
 
-**risks and assumptions:**
-- `claude` CLI ist im PATH des Nutzers vorhanden — medium (prüfen in Deploy)
-- QProcess funktioniert unter Linux/Wayland — low
-- Stdout-Encoding ist UTF-8 — assumed low
+- goal: Verbindlichen Event-Vertrag fuer `Senden`, `PHASE_OUTPUT_APPROVED` und `HUMAN_DECISION_SUBMITTED` herstellen.
+- scope:
+  - Definierte Event-Namen, Payloads, Vorbedingungen und Nachbedingungen.
+  - Erkennung `Milestone-Plan gespeichert` und `Phase gewechselt` im Prompt Builder.
+  - Keine direkte UI<->KI-Kommunikation.
+- constraints:
+  - Rueckwaertskompatible Einfuehrung, falls Alt-Events existieren.
+- deliverables:
+  - Event-Vertragsdokument + Implementierung in den beteiligten Modulen.
+- acceptance criteria:
+  - Jeder Button feuert genau ein korrektes Event mit validem Payload.
+  - Prompt Builder reagiert auf Plan-Speicherung und Phasenwechsel deterministisch.
+- risks and assumptions:
+  - high: Doppelte Event-Zustellung startet falsche Folgezustaende.
+  - medium: Fehlende Payload-Validierung erzeugt inkonsistente Stati.
+  - assumption: Event-Dispatcher kann idempotent absichern.
+- dependencies: M6
+- priority: P1
 
-**dependencies:** M4 (completed)
+## M8 - Review-Modus Freigabefluss
 
-**priority:** P1
+- goal: Menschliche Freigabe pro Phase im Review-Modus korrekt erzwingen.
+- scope:
+  - `Output bestaetigen` in jeder Phase.
+  - In Monitor: nach Bestaetigung Milestone-Abschluss und Auswahl `naechster Milestone` oder `Projektende`.
+- constraints:
+  - Kein stiller Auto-Fortschritt im Review-Modus.
+- deliverables:
+  - Review-spezifische Transition-Guards und UI-Aktionen.
+- acceptance criteria:
+  - Ohne `Output bestaetigen` kein Phasenwechsel.
+  - Monitor-Abschluss bietet beide Endoptionen korrekt an.
+- risks and assumptions:
+  - medium: Guard-Luecken koennen Freigaben umgehen.
+  - assumption: Phasenstatus ist jederzeit eindeutig verfuegbar.
+- dependencies: M7
+- priority: P1
 
----
+## M9 - Auto-Run/Analyse Durchlaufsteuerung
 
-## M6 — Phase Prompts: Discover & Apply
+- goal: Vollautomatischen Phasen- und Milestone-Durchlauf fuer Auto-Run/Analyse mit Stop bei Human Decision umsetzen.
+- scope:
+  - Automatische Folgephase nach erfolgreichem Output.
+  - Globale Unterbrechung bei Human-Decision-Trigger.
+- constraints:
+  - Review-Modus-Verhalten darf nicht regressieren.
+- deliverables:
+  - Auto-Run- und Analyse-spezifische Steuerlogik.
+- acceptance criteria:
+  - Durchlauf stoppt nur bei Human Decision oder Projektende.
+  - Kein mehrfaches Triggern derselben Phase.
+- risks and assumptions:
+  - high: Race Conditions bei parallelen Events.
+  - assumption: State Machine bietet atomare Transitionen.
+- dependencies: M8
+- priority: P1
 
-**goal:** Die UI generiert für Discover und Apply automatisch den richtigen
-DAD-M-Prompt und übergibt ihn an die Claude Code CLI.
+## M10 - Aktuelle-Phase-Screen und Statusanzeige
 
-**scope:**
-- `src/bridge/prompt_builder.py` — baut phase-spezifische Prompts aus context/-Dateien
-- `src/bridge/cli_runner.py` — erweitern um Prompt-Übergabe (stdin oder flag)
-- `context/setup/` — Dateien werden als Prompt-Input gelesen
-- `docs/decisions/` — Phase-Outputs werden als Artefakt geschrieben
+- goal: Screen `Aktuelle Phase` mit stabilem Input/Output-Loop und sichtbarem State-Machine-Status finalisieren.
+- scope:
+  - Anzeigefeld fuer Output, Textfeld, `Senden`, `Zeige Doku`, `Beende Workflow`.
+  - Laufende Anzeige des aktuellen State-Machine-Status.
+- constraints:
+  - Keine Ausweitung des Event-Vertrags ausserhalb M7.
+- deliverables:
+  - Voll funktionsfaehiger Aktuelle-Phase-Screen.
+- acceptance criteria:
+  - Statusanzeige aktualisiert sich bei jedem Phasenwechsel.
+  - `Zeige Doku` oeffnet Doku-Screen ohne Statusverlust.
+- risks and assumptions:
+  - medium: UI-Refresh-Timing kann veraltete Stati anzeigen.
+  - assumption: Statusdaten liegen reaktiv oder pollbar vor.
+- dependencies: M9
+- priority: P1
 
-**constraints:**
-- Prompt-Templates basieren auf `.main-framework/framework/prompts/` (read-only).
-- Kein direktes Schreiben in `.main-framework/`.
-- Phase-Output wird in `docs/decisions/{milestone-id}-{phase}-output.md` geschrieben.
+## M11 - Doku-Screen und Ruecknavigation
 
-**deliverables:**
-- `prompt_builder.py`: erzeugt Discover-Prompt und Apply-Prompt aus projectbrief,
-  boundaries, milestone-plan und vorherigen Phase-Outputs.
-- Discover-Phase: UI startet Claude mit korrektem Prompt, Output erscheint live,
-  wird in Datei gespeichert.
-- Apply-Phase: analog, Discover-Output als Input.
-- `_phase_data` in main_window wird aus Datei geladen (behebt M4-R1).
+- goal: Dokumentationsansicht mit vier Phasenfeldern und sauberer Rueckkehr in den Workflow bereitstellen.
+- scope:
+  - 2x2-Layout mit `Discover`, `Apply`, `Deploy`, `Monitor`.
+  - `Zurueck zum Workflow` zur aktuell laufenden Phase.
+- constraints:
+  - Keine Veraenderung am fachlichen Inhalt der Phase-Outputs.
+- deliverables:
+  - Doku-Screen inkl. Datenbindung je Phase.
+- acceptance criteria:
+  - Alle vier Felder zeigen jeweils den korrekten Phasen-Output.
+  - Ruecknavigation landet konsistent in der aktiven Phase.
+- risks and assumptions:
+  - low: Layout-Ueberlauf auf kleinen Displays.
+  - assumption: Phase-Outputs sind getrennt gespeichert.
+- dependencies: M10
+- priority: P2
 
-**acceptance criteria:**
-- AC-M6-01: Discover-Prompt enthält Projektbrief, Boundaries und Milestone-Ziel.
-- AC-M6-02: Discover-Output wird in `docs/decisions/` geschrieben.
-- AC-M6-03: Apply-Prompt enthält Discover-Output als Input.
-- AC-M6-04: Apply-Output wird in `docs/decisions/` geschrieben.
-- AC-M6-05: Doku-Screen zeigt Discover- und Apply-Input/Output aus Datei.
+## M12 - Analysemetriken und Laufzeitkennzahlen
 
-**risks and assumptions:**
-- Claude Code CLI akzeptiert Prompt via stdin oder Flag — medium (verifizieren in Discover)
-- Prompt-Länge bleibt im Context-Window — low (Milestone-Größe: 4-5 Ziele)
-- `.main-framework` Prompt-Templates sind kompatibel — assumed low
-
-**dependencies:** M5
-
-**priority:** P1
-
----
-
-## M7 — Phase Prompts: Deploy & Monitor + Milestone-ID Tracking
-
-**goal:** Deploy und Monitor werden analog zu M6 vollständig verdrahtet. Außerdem
-wird `_current_milestone_id` dynamisch verwaltet (behebt M4-R2).
-
-**scope:**
-- `src/bridge/prompt_builder.py` — Deploy- und Monitor-Prompts ergänzen
-- `src/ui/main_window.py` — Milestone-ID-Inkrement nach MONITOR-Abschluss
-- `docs/decisions/` — Deploy- und Monitor-Outputs
-
-**constraints:**
-- Milestone-ID folgt dem Schema `M{n}` und wird aus der Anzahl abgeschlossener
-  Zyklen abgeleitet, nicht aus dem Plan-Text.
-- Deploy-Prompt enthält Apply-Output als Input.
-- Monitor-Prompt enthält Deploy-Output als Input.
-
-**deliverables:**
-- Vollständiger Zyklus Discover → Apply → Deploy → Monitor via Claude Code CLI.
-- Milestone-ID wird nach jedem Monitor-Abschluss inkrementiert.
-- Alle vier Phase-Outputs landen in `docs/decisions/`.
-- Doku-Screen zeigt alle vier Phasen aus Dateien.
-
-**acceptance criteria:**
-- AC-M7-01: Vollständiger Zyklus (4 Phasen) läuft ohne manuellen Eingriff durch.
-- AC-M7-02: Milestone-ID nach erstem Zyklus = "M1", nach zweitem = "M2".
-- AC-M7-03: Alle vier Phase-Output-Dateien existieren nach einem Zyklus.
-- AC-M7-04: Monitor-Output enthält Validierungsergebnis des Deploy-Outputs.
-
-**risks and assumptions:**
-- Claude Code Deploy-Output ist deterministisch genug für Monitor-Input — medium
-- Laufzeit eines vollen Zyklus ist akzeptabel für manuelle Freigaben — low
-
-**dependencies:** M6
-
-**priority:** P1
-
----
-
-## M8 — Human Decision: vollständige Option-Auswahl + Integration
-
-**goal:** HumanDecisionDialog wird zu einem echten Entscheidungsgateway:
-approve/reject/modify/defer sind wählbar. Behebt M4-R3. Integration mit
-Prompt-Builder: nach `modify` oder `reject` wird ein Rework-Prompt erzeugt.
-
-**scope:**
-- `src/ui/widgets/human_decision_dialog.py` — Option-Auswahl ergänzen
-- `src/bridge/prompt_builder.py` — Rework-Prompt nach reject/modify
-- `docs/decisions/` — Human-Decision-Artefakt mit korrektem `decision`-Feld
-- `.main-framework/framework/templates/rework-plan.md` (read-only Referenz)
-
-**constraints:**
-- Dialog-Logik: bei `approve` → weiter; bei `reject`/`modify` → Rework-Prompt
-  erzeugen und Phase wiederholen; bei `defer` → Phase pausieren (AWAITING_HUMAN bleibt).
-- Keine neuen Abhängigkeiten.
-
-**deliverables:**
-- Dialog zeigt Radio-Buttons: approve / reject / modify / defer.
-- `decision`-Feld in der geschriebenen Datei entspricht der gewählten Option.
-- Bei reject/modify: Rework-Prompt wird erzeugt und an CLI übergeben.
-- Bei defer: UI bleibt in AWAITING_HUMAN bis erneute Eingabe.
-
-**acceptance criteria:**
-- AC-M8-01: Alle vier Optionen sind wählbar und werden korrekt in die Datei geschrieben.
-- AC-M8-02: `approve` führt zum nächsten Zustand.
-- AC-M8-03: `reject`/`modify` startet Rework-Prompt in der aktuellen Phase.
-- AC-M8-04: `defer` hält AWAITING_HUMAN aufrecht bis erneute Submission.
-
-**risks and assumptions:**
-- Rework-Limit aus `governance/rework-and-escalation.md` muss implementiert werden — medium
-- Rework-Prompt-Format aus Template ableitbar — low
-
-**dependencies:** M7
-
-**priority:** P2
+- goal: Analysemodus mit allen geforderten Kennzahlen fertigstellen.
+- scope:
+  - Gesamt-Tokenverbrauch, Gesamtlaufzeit, aktuelle Phasenlaufzeit, aktuelle Milestone-Laufzeit.
+  - Durchschnittswerte fuer Discover, Apply, Deploy, Monitor sowie Milestones.
+- constraints:
+  - Berechnung darf den Workflow nicht blockieren.
+- deliverables:
+  - Metrik-Erfassung, Aggregation und Anzeige im Analysemodus.
+- acceptance criteria:
+  - Alle Kennzahlen aktualisieren sich waehrend der Laufzeit nachvollziehbar.
+  - Kennzahlen bleiben zwischen Screenwechseln konsistent.
+- risks and assumptions:
+  - medium: Unklare Zeitgrenzen bei Pausen/Retry verfremden Durchschnittswerte.
+  - assumption: Token- und Timing-Daten sind pro Ereignis verfuegbar.
+- dependencies: M11
+- priority: P2

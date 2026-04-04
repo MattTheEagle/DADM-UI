@@ -2,131 +2,66 @@ artifact: apply-output
 milestone: M4
 phase: APPLY
 status: complete
-date: 2026-03-26
-
----
+date: 2026-04-01
 
 ## Input Summary
 
-- `docs/decisions/M4-discover-output.md` (closed)
-- R2 accepted: milestone-id = "M?" placeholder for now
-
----
+- Discover-Output: [M4-discover-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M4-discover-output.md)
+- M4-Ziel: verlaessliche Navigation + globaler `Beende Workflow`-Pfad auf allen Nicht-Start-Screens
 
 ## Solution Design
 
-### DokuScreen(QWidget)
+### Zielregel
 
-```
-Layout (QVBoxLayout, no margins):
-  header bar (56px, #181825):
-    ["Doku"] title  [stretch]  ["Zurück zum Workflow" neutral button]
-  body (QScrollArea):
-    QVBoxLayout, 40px margins:
-      for phase in [DISCOVER, APPLY, DEPLOY, MONITOR]:
-        section header label (phase name, blue, bold)
-        "Input" sublabel
-        input_view: QPlainTextEdit read-only, 100px height
-        "Output" sublabel
-        output_view: QPlainTextEdit read-only, 100px height
-        separator (except after last section)
+- Jeder Nicht-Start-Screen besitzt einen sichtbaren `Beende Workflow`-Button.
+- Alle `Beende Workflow`-Buttons senden einheitlich `abort_requested`.
+- `MainWindow` verarbeitet diese Signale zentral ueber `_on_abort` und wechselt immer auf `start`.
 
-Methods:
-  set_phase_data(phase: str, input_text: str, output_text: str)
-    fills the matching section's views
+### Screen-Design fuer M4
 
-Signals:
-  back_requested = Signal()
-```
+- `Modus`-Screen:
+  - Header bekommt zusaetzlichen Button `Beende Workflow`.
+  - Neues Signal `abort_requested = Signal()` analog zu den anderen Screens.
+  - Button ist direkt mit `abort_requested.emit` verdrahtet.
+- `Dokumentation`-Screen:
+  - Header zeigt beide Aktionen:
+    - `Zurueck zum Workflow`
+    - `Beende Workflow`
+  - Neues Signal `abort_requested = Signal()`.
+  - `Zurueck` bleibt unveraendert auf `back_requested`.
+  - `Beende Workflow` wird separat auf `abort_requested` verdrahtet.
+- `MainWindow`-Wiring:
+  - `self._modus_screen.abort_requested.connect(self._on_abort)`
+  - `self._doku_screen.abort_requested.connect(self._on_abort)`
 
-### HumanDecisionDialog(QDialog)
+### Navigation-Kontrakt nach Umsetzung
 
-```
-Layout (QVBoxLayout):
-  "Artefakt" label
-  artifact_view: QTextEdit read-only, 180px
-  "Deine Entscheidung" label
-  input_field: QTextEdit, 100px
-  button row: [stretch] ["Sende Entscheidung" primary]
-
-Signals:
-  decision_submitted = Signal(str)   emits decision text
-
-_on_send():
-  if input_field non-empty: emit decision_submitted, accept()
-```
-
-### Main window additions
-
-```
-_pre_doku_screen: str        screen key active before "Zeige Doku" — for "Zurück"
-_phase_data: dict[str, tuple[str,str]]   {phase_name: (input, output)}
-_current_milestone_id: str   e.g. "M1" — incremented after each MONITOR complete
-_current_phase: str          tracks active phase name for Human Decision filename
-
-New/updated signal handlers:
-
-  _on_doku_requested()         [already wired as lambda in M3 — replace]
-    saves _pre_doku_screen = _current_screen
-    updates doku_screen with current phase data
-    _switch_screen("doku")
-
-  _on_back_from_doku()
-    _switch_screen(_pre_doku_screen)
-
-  _on_human_decision_required()    [triggered by sm.send(HUMAN_DECISION_REQUIRED)]
-    handled via state_changed → show HumanDecisionDialog
-    pass last artifact text (placeholder for now)
-
-  _on_human_decision_submitted(text: str)
-    write docs/decisions/human-decision-{milestone_id}-{phase}.md
-    sm.send(HUMAN_DECISION_SUBMITTED)
-
-State tracking:
-  On state_changed(old, new):
-    update _current_phase when new in {DISCOVER, APPLY, DEPLOY, MONITOR}
-  On AWAITING_HUMAN: open HumanDecisionDialog (non-blocking show, not exec)
-
-File write — human decision:
-  path: {project_path}/docs/decisions/human-decision-{milestone_id}-{phase}.md
-  content: human-decision-record.md template with fields filled where known,
-           decision field from user input
-```
-
-### Doku screen wiring fix
-
-M3 wired "Zeige Doku" as `lambda: _switch_screen("doku")` — replace with
-`_on_doku_requested()` to save pre-doku screen and refresh data.
-
----
+- Start -> Modus -> Setup -> Milestones -> Aktuelle Phase -> Dokumentation
+- Von jedem Nicht-Start-Screen gilt:
+  - `Beende Workflow` -> `_on_abort` -> `start`
+- Speziell Dokumentation:
+  - `Zurueck zum Workflow` -> letzter Workflow-Screen
+  - `Beende Workflow` -> `start`
 
 ## Acceptance Criteria
 
-```
-AC-M4-01: "Zeige Doku" from any phase screen switches to Doku; sidebar shows "doku".
-AC-M4-02: "Zurück zum Workflow" returns to the screen that was active before Zeige Doku.
-AC-M4-03: Doku screen is read-only (no editable fields).
-AC-M4-04: Human Decision dialog opens when sm.send(HUMAN_DECISION_REQUIRED) fires.
-AC-M4-05: "Sende Entscheidung" with non-empty input writes the decision file and fires
-          HUMAN_DECISION_SUBMITTED; state returns to pre-AWAITING_HUMAN screen.
-AC-M4-06: Human decision file path matches docs/decisions/human-decision-{id}-{phase}.md.
-AC-M4-07: Full end-to-end cycle: Start → setup → Milestones → DISCOVER → APPLY →
-          DEPLOY → MONITOR → completion — no traceback.
-AC-M4-08: "Beende Workflow" resets all phase screens and returns to Start from
-          any point in the workflow.
-```
-
----
+AC-M4-01: `Beende Workflow` ist auf `Modus`, `Setup`, `Setup - Milestones`, `Aktuelle Phase`, `Dokumentation` sichtbar.
+AC-M4-02: Klick auf `Beende Workflow` fuehrt von jedem Nicht-Start-Screen konsistent zu `start`.
+AC-M4-03: `Dokumentation` behaelt zusaetzlich `Zurueck zum Workflow` ohne Regression.
 
 ## Risks and Assumptions
 
 | # | Description | Severity | Blocking |
 |---|---|---|---|
-| R1 | HumanDecisionDialog shown on AWAITING_HUMAN state_changed — dialog shown modally | low | no |
-| R2 | Doku data sourced from _phase_data dict in main window — populated by set_input/set_output calls not yet wired | low | no |
+| R1 | Falls Header-Reihenfolge inkonsistent wird, kann die Nutzerfuehrung uneinheitlich wirken. | `low` | no |
+| R2 | Doppelverdrahtung von Signalen kann Mehrfachaufrufe von `_on_abort` erzeugen, falls versehentlich doppelt verbunden wird. | `medium` | yes |
 
----
+## Open TBDs
+
+| # | TBD | Priority | Owner |
+|---|---|---|---|
+| T1 | Finale Header-Reihenfolge auf `Dokumentation` (Zurueck links, Abbruch rechts) im UI-Review bestaetigen. | important | human |
 
 ## Next Step
 
-Deploy: create doku_screen.py, human_decision_dialog.py, update main_window.py.
+In `M4 Deploy` `abort_requested` in `Modus` und `Dokumentation` implementieren und im `MainWindow` auf `_on_abort` verdrahten.

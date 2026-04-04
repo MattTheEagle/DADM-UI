@@ -2,190 +2,129 @@ artifact: apply-output
 milestone: M1
 phase: APPLY
 status: complete
-date: 2026-03-26
-
----
+date: 2026-04-01
 
 ## Input Summary
 
-- `docs/decisions/M1-discover-output.md` (closed)
-- R1 resolved: PySide6 6.10.2 present at system level for Python 3.14.3
-- `context/ui-plan.md` — state list, event list, sidebar items, dark theme spec
-
----
+- Geschlossener Discover-Output: [M1-discover-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M1-discover-output.md)
+- Zielvorgaben: [ui-plan.md](/home/matt/Coding/DADM-UI/context/ui-plan.md)
+- Aktiver Planstand: [MILESTONE_PLAN_V2.md](/home/matt/Coding/DADM-UI/docs/decisions/MILESTONE_PLAN_V2.md)
+- Geltende Randbedingungen:
+  - Keine direkte UI<->KI-Kommunikation
+  - UI und Framework klar trennen
+  - Bestehendes UI-Design beibehalten
 
 ## Solution Design
 
-### Component overview
+### 1) Zielarchitektur fuer M1 (Klassifizierung operationalisieren)
 
-```
-src/
-  main.py              — QApplication entry point
-  state_machine.py     — WorkflowState, WorkflowEvent, StateMachine
-  ui/
-    __init__.py
-    main_window.py     — MainWindow(QMainWindow)
-    widgets/
-      __init__.py
-      sidebar.py       — Sidebar(QWidget)
-    screens/
-      __init__.py      — 9 placeholder QWidgets for M1
-```
+- `weiterverwenden` (ohne Strukturumbau):
+  - `src/state_machine.py`
+  - `src/ui/screens/start_screen.py`
+  - `src/ui/screens/setup_screen.py`
+  - `src/ui/screens/doku_screen.py`
+  - `src/bridge/cli_runner.py`
+  - `src/bridge/codex_runner.py`
+- `umschreiben` (gezielte Refactor- und Schnittstellenanpassung):
+  - `src/ui/main_window.py`
+  - `src/bridge/prompt_builder.py`
+  - `src/ui/screens/modus_screen.py`
+  - `src/ui/screens/auto_run_screen.py`
+  - `src/ui/styles.py` (nur falls Label-/Style-Konvergenz erforderlich)
+- `loeschen` (nicht mehr Teil der aktiven Architektur):
+  - alte Screen-Module: `boundaries_screen.py`, `projektbrief_screen.py`, `phase_screen.py` (bereits entfernt)
+  - Build-Artefakte unter `src/**/__pycache__/*.pyc`
 
-### state_machine.py
+### 2) Modulverantwortung nach Umschreibung
 
-```
-WorkflowState(Enum)       — 9 values from ui-plan.md
-WorkflowEvent(Enum)       — 13 values from ui-plan.md
+- `main_window.py`:
+  - bleibt Orchestrator fuer Screen-Navigation, State-Machine-Events, Runner-Lifecycle
+  - erhaelt klare Setup-Kopie-Pipeline:
+    - kopiere `.dadm-main-framework`
+    - kopiere `.codex`
+    - kopiere `.claude/CLAUDE.md`
+  - fuehrt zentralen Mode-Normalizer ein (`Analyze` -> `Analyse`) fuer Rueckwaertskompatibilitaet
+- `prompt_builder.py`:
+  - kapselt Setup-Trigger explizit in drei Kontexte:
+    - Setup-Fragen
+    - Milestone-Plan-Erstellung
+    - Phasenprompts (Discover/Apply/Deploy/Monitor)
+  - erkennt planrelevante Trigger deterministisch (Plan gespeichert, Phase gewechselt)
+- `modus_screen.py`:
+  - UI-Quelle fuer Work-Mode nur noch: `Review`, `Auto Run`, `Analyse`
+  - Datenvertrag: `work_mode` ist kanonisch deutsch (`Analyse`)
+- `auto_run_screen.py`:
+  - Header-Titel auf `Aktuelle Phase`
+  - Dokumentationsbutton-Label final konsistent (`Dokumentation` oder `Zeige Doku`, siehe TBD)
+  - Review-spezifische Freigabeelemente bleiben erhalten, aber Event-Ausgabe strikt 1x pro Aktion
 
-TRANSITIONS: dict[WorkflowState, dict[WorkflowEvent, WorkflowState]]
-  — static table covering all normal transitions
-  — excludes: ABORT_WORKFLOW, TIMEOUT, HUMAN_DECISION_*, MONITOR special case
+### 3) Event-Vertrag (Design, keine Implementierung)
 
-StateMachine(QObject)
-  state: WorkflowState                     property, read-only
-  state_changed: Signal(object, object)    emits (old, new) after every transition
-  _return_state: WorkflowState | None      saved on HUMAN_DECISION_REQUIRED
-  _has_more_milestones: bool               flag for MONITOR branch
+- UI -> State Machine:
+  - `PHASE_OUTPUT_APPROVED`: genau ein Dispatch je Klick
+  - `HUMAN_DECISION_SUBMITTED`: nur aus `AWAITING_HUMAN`
+  - `ABORT_WORKFLOW`: global von allen Nicht-Start-Screens
+- UI -> Prompt Builder:
+  - `USER_INPUT_SUBMITTED` (text + context phase)
+  - `MILESTONE_PLAN_SAVED` (plan_path + milestone_count)
+  - `PHASE_CHANGED` (old_phase, new_phase, milestone_id)
+- Guard-Regeln:
+  - idempotente Click-Guards im UI (Button temporaer disable bis Event quittiert)
+  - state-basierte Annahmepruefung im MainWindow vor Dispatch
 
-  send(event) -> bool
-    calls _resolve(event)
-    if None: return False
-    update _state, emit state_changed, return True
+### 4) Dateisystem- und Loeschpolicy
 
-  set_has_more_milestones(bool)
+- Setup-Copy Policy:
+  - copy source from workspace root into selected project folder
+  - `dirs_exist_ok=true` nur fuer freigegebene Zielpfade
+  - Konfliktstrategie: existierende kritische Dateien niemals still ueberschreiben, stattdessen Fehlermeldung + Abbruch
+- Deletion Policy:
+  - Runtime darf keine Loeschungen in User-Projekten ohne explizite Aktion ausfuehren
+  - Repo-Bereinigung (`__pycache__`, veraltete Module) erfolgt nur im Deploy-Schritt mit explizitem Scope
 
-  _resolve(event) -> WorkflowState | None
-    ABORT_WORKFLOW       → SETUP (always, clears _return_state)
-    TIMEOUT              → CONNECTION_TIMEOUT
-    HUMAN_DECISION_REQUIRED → save current state, return AWAITING_HUMAN
-    HUMAN_DECISION_SUBMITTED + AWAITING_HUMAN → return _return_state
-    MONITOR + PHASE_OUTPUT_APPROVED → DISCOVER or COMPLETED based on flag
-    else: look up TRANSITIONS table
-```
+### 5) Workflow-Modell (M1-relevant)
 
-### sidebar.py
+- Start -> Modus -> Milestone Setup -> Aktuelle Phase -> Dokumentation
+- `Beende Workflow` auf allen Nicht-Start-Screens
+- State-Machine-Status bleibt global sichtbar in der Top-Bar
+- Human-Decision bleibt als Gate erhalten:
+  - trigger -> `AWAITING_HUMAN`
+  - submit -> return to previous phase
+  - reject/modify -> rework attempt, max 2
 
-```
-NAV_ITEMS: list[tuple[str, str]]
-  — [("start","Start"), ("projektbrief","Projektbrief"), ..., ("doku","Doku")]
-  — 9 items in order
+### 6) Deploy-Schnitt (Umsetzungsreihenfolge)
 
-Sidebar(QWidget)
-  fixed width: 160 px
-  layout: QVBoxLayout, no margins, spacing 0
-  top: QLabel "DAD-M" — blue (#89b4fa), bold, centered, 16px padding
-  items: 9 × QLabel, left-aligned, 16px left padding, 10px top/bottom
-  _items: dict[str, QLabel]
-
-  set_active(key: str)
-    active item:  color #cdd6f4, bold, bg #313244, 3px left border #89b4fa
-    others:       color #6c7086, normal weight, no bg, no border
-```
-
-### main_window.py
-
-```
-DARK_STYLE: str
-  QMainWindow, QWidget:   bg #1e1e2e, color #cdd6f4
-  QPushButton:            bg #313244, border #45475a, radius 4px, padding 6/12
-  QPushButton:hover:      bg #45475a
-  QPushButton:disabled:   bg #1e1e2e, color #585b70
-  QLabel:                 color #cdd6f4
-  QLineEdit, QTextEdit:   bg #313244, border #45475a, radius 4px, padding 4px
-  QFrame[frameShape="4"]: color #313244  (vertical separator)
-
-SCREEN_KEYS: list[str]  — 9 items matching NAV_ITEMS keys
-
-STATE_TO_SCREEN: dict[WorkflowState, str]
-  SETUP              → "start"
-  PLAN_REVIEW        → "milestones"
-  DISCOVER           → "discover"
-  APPLY              → "apply"
-  DEPLOY             → "deploy"
-  MONITOR            → "monitor"
-  COMPLETED          → "monitor"
-  AWAITING_HUMAN     → (no switch — stays on current screen)
-  CONNECTION_TIMEOUT → (no switch — stays on current screen)
-
-MainWindow(QMainWindow)
-  min size: 1024 × 700
-  title: "DAD-M Framework"
-
-  _sm: StateMachine
-  _sidebar: Sidebar
-  _stack: QStackedWidget        — one placeholder QWidget per screen
-  _stack_index: dict[str, int]  — key → stack index
-  _state_label: QLabel          — shows "State: <value>"
-  _current_screen: str          — tracks active key
-
-  _build_central()
-    QVBoxLayout:
-      _build_top_bar()   — QHBoxLayout: bold title | stretch | _state_label
-      separator          — QFrame horizontal line
-      _build_body()      — QHBoxLayout: _sidebar | vertical separator | _stack
-
-  _connect()
-    _sm.state_changed → on_state_changed
-
-  on_state_changed(old, new)
-    update _state_label text
-    if new in STATE_TO_SCREEN: switch_screen(STATE_TO_SCREEN[new])
-
-  switch_screen(key: str)
-    set _current_screen = key
-    _stack.setCurrentIndex(_stack_index[key])
-    _sidebar.set_active(key)
-```
-
-### main.py
-
-```
-QApplication(sys.argv)
-  setApplicationName("DAD-M Framework")
-  setStyleSheet(DARK_STYLE)
-
-MainWindow()
-  show()
-sys.exit(app.exec())
-```
-
----
+1. Work-Mode-Konvergenz (`Analyse`) in `modus_screen.py` + Normalizer in `main_window.py`.
+2. Setup-Kopie-Pipeline in `main_window.py` auf `.codex` und `.claude/CLAUDE.md` erweitern.
+3. `auto_run_screen.py` Labels und Header auf Zielbegriffe angleichen.
+4. `prompt_builder.py` Trigger-Kontexte trennen und Phasenwechsel-/Plan-Speicher-Trigger formalisieren.
+5. Cleanup-Commit fuer `__pycache__`/Altmodule gemaess freigegebener Loeschpolicy.
 
 ## Acceptance Criteria
 
-```
-AC-M1-01: python3 src/main.py launches without traceback.
-AC-M1-02: Window title is "DAD-M Framework"; background is dark (#1e1e2e).
-AC-M1-03: Sidebar shows all 9 nav items; "start" is highlighted on launch.
-AC-M1-04: StateMachine.send(WorkflowEvent.SETUP_COMPLETED) returns True and emits
-          state_changed with old=SETUP, new=PLAN_REVIEW.
-AC-M1-05: StateMachine.send(WorkflowEvent.HUMAN_DECISION_REQUIRED) from DISCOVER
-          transitions to AWAITING_HUMAN; subsequent HUMAN_DECISION_SUBMITTED
-          returns to DISCOVER.
-AC-M1-06: StateMachine.send(WorkflowEvent.ABORT_WORKFLOW) from any state returns SETUP.
-AC-M1-07: MONITOR + PHASE_OUTPUT_APPROVED → DISCOVER when has_more_milestones=True;
-          → COMPLETED when False.
-```
-
----
+AC-M1-01: Die Codebasis ist fuer M1 eindeutig in `weiterverwenden`/`umschreiben`/`loeschen` mit dateibezogener Umsetzungsreihenfolge spezifiziert.
+AC-M1-02: Fuer jedes `umschreiben`-Modul sind Zielverantwortung und erwartete Schnittstellenverhalten beschrieben.
+AC-M1-03: Der Event-Vertrag zwischen UI, State Machine und Prompt Builder ist mit Events und Guard-Regeln definiert.
+AC-M1-04: Setup-Kopierverhalten umfasst `.dadm-main-framework`, `.codex` und `.claude/CLAUDE.md` inklusive Konfliktstrategie.
+AC-M1-05: Loeschumfang und Loeschgrenzen (`__pycache__`, Altmodule) sind explizit dokumentiert und auf Deploy verschoben.
 
 ## Risks and Assumptions
 
 | # | Description | Severity | Blocking |
 |---|---|---|---|
-| R1 | PySide6 6.10.2 / Python 3.14 — resolved, confirmed | ~~medium~~ | resolved |
-| R2 | Dark stylesheet applied at QApplication level affects all widgets | low | no |
-
----
+| R1 | Ungeklaerte Product-Entscheidung zum finalen Doku-Button-Label kann UI-Strings mehrfach aendern. | `medium` | yes |
+| R2 | Ungeklaerte Repo-Policy zu `.pyc`-Tracking kann Cleanup-Deploy blockieren. | `medium` | yes |
+| R3 | Konfliktstrategie fuer Setup-Kopie kann bestehende Nutzerordner betreffen und erfordert klare UX-Fehlerfaelle. | `high` | yes |
+| R4 | Rueckwaertskompatibilitaet von `Analyze` zu `Analyse` kann Nebenpfade im Code uebersehen. | `medium` | no |
 
 ## Open TBDs
 
-None.
-
----
+| # | TBD | Priority | Owner |
+|---|---|---|---|
+| T1 | Finale Entscheidung fuer Button-Terminologie: `Dokumentation` vs `Zeige Doku`. | blocking | human |
+| T2 | Freigabe fuer Repo-Cleanup: `.pyc`-Dateien aus VCS entfernen und ignorieren. | blocking | human |
+| T3 | Namenskonvergenz Plan-Datei: Datei auf `MILESTONE_PLAN_V3.md` umbenennen oder aktuellen Namen behalten. | important | human |
 
 ## Next Step
 
-Deploy: create `requirements.txt`, then `src/state_machine.py`, `src/ui/widgets/sidebar.py`,
-`src/ui/main_window.py`, `src/main.py` in that order.
+Im `DEPLOY` zuerst die Mode-Konvergenz und Setup-Kopie in `main_window.py`/`modus_screen.py` umsetzen, danach Event- und Label-Anpassungen in `prompt_builder.py` und `auto_run_screen.py`.

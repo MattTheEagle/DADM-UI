@@ -2,67 +2,58 @@ artifact: discover-output
 milestone: M5
 phase: DISCOVER
 status: complete
-date: 2026-03-27
-
----
+date: 2026-04-01
 
 ## Input Summary
 
-- `docs/decisions/M1-M4-summary.md` (M1–M4 abgeschlossen)
-- `docs/decisions/MILESTONE_PLAN_V2.md` (draft, gerade erstellt)
-- Vollständiger Quellcode `src/` (alle 14 Python-Dateien)
-- `context/setup/scope.md`, `context/projectbrief.md`, `context/boundaries.md`
-- `.main-framework/AI_CONTEXT.md`, `framework/core/phases.md`, `governance/guardrails.md`
-
----
+- M5-Definition aus [MILESTONE_PLAN_V2.md](/home/matt/Coding/DADM-UI/docs/decisions/MILESTONE_PLAN_V2.md)
+- Vorphase: [M4-monitor-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M4-monitor-output.md)
+- Gepruefte Module:
+  - [modus_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/modus_screen.py)
+  - [setup_screen.py](/home/matt/Coding/DADM-UI/src/ui/screens/setup_screen.py)
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
 
 ## Current-State Summary
 
-| Item | Status |
-|---|---|
-| `src/bridge/` | fehlt — neu anzulegen |
-| `src/ui/screens/phase_screen.py` | vorhanden — Output-Area ist read-only QPlainTextEdit |
-| `src/state_machine.py` | vollständig (9 States, 12 Events) |
-| `src/ui/main_window.py` | vollständig — kein Prozess-Management |
-| Claude Code CLI (`claude`) | Verfügbarkeit unbekannt — prüfen in Deploy |
-| PySide6 QProcess | verfügbar (PySide6 6.10.2 installiert) |
-
----
+- relevant:
+  - Der Flow `Modus -> Setup` ist vorhanden (`_on_modus_confirmed` wechselt auf `setup`).
+  - Setup-Screen besitzt grosses Outputfeld, kleineres Inputfeld und `Senden`-Button.
+  - `send_requested` transportiert Eingaben aus dem Setup-Screen in MainWindow.
+- relevant, leicht uneinheitlich vor Deploy:
+  - CTA auf Modus-Screen war generisch (`Weiter`) statt explizitem `Starte Setup`.
+  - Setup-Header lautete generisch `Setup` statt `Milestone Setup`.
 
 ## Inventory
 
-| # | Name | Beschreibung | Ort | Status |
+| # | Name | Description | Location | Status |
 |---|---|---|---|---|
-| I1 | QProcess API | Asynchroner Prozess-Start, readyReadStandardOutput Signal | PySide6.QtCore | verfügbar |
-| I2 | PhaseScreen._output_view | QPlainTextEdit read-only, 140px | phase_screen.py:117 | vorhanden, erweiterbar |
-| I3 | PhaseScreen._input_view | QPlainTextEdit read-only | phase_screen.py:98 | vorhanden |
-| I4 | MainWindow._phase_data | dict {phase: (input, output)} — nur in-memory | main_window.py:122 | vorhanden, leer |
-| I5 | ABORT_WORKFLOW Event | state_machine.py — setzt State zurück | state_machine.py:99 | vorhanden |
-| I6 | `claude` CLI | `claude [prompt]` oder stdin | PATH — ungeprüft | unbekannt |
+| I1 | Modus Confirm Action | bestaetigt Auswahl und startet naechsten Screen | `src/ui/screens/modus_screen.py` | present |
+| I2 | Setup Screen Switch | `_on_modus_confirmed` -> `_switch_screen("setup")` | `src/ui/main_window.py` | present |
+| I3 | Setup Output Pane | grosses read-only Outputfeld | `src/ui/screens/setup_screen.py` | present |
+| I4 | Setup Input Pane | kleineres Eingabefeld unter Output | `src/ui/screens/setup_screen.py` | present |
+| I5 | Send Trigger | `Senden`-Button emittiert `send_requested` | `src/ui/screens/setup_screen.py` | present |
 
----
+## Dependencies
+
+| # | Dependency | Version | Status |
+|---|---|---|---|
+| D1 | PySide6 Signal-Slot Mechanik | `>=6.5.0` | present |
+| D2 | MainWindow zentraler Screen-Switch | n/a | present |
 
 ## Risks and Assumptions
 
-| # | Beschreibung | Severity | Blocking |
+| # | Description | Severity | Blocking |
 |---|---|---|---|
-| R1 | `claude` CLI ist im PATH des Nutzers — nicht verifiziert | medium | nein (prüfen in Deploy) |
-| R2 | Claude Code CLI-Aufruf-Syntax für Prompt-Übergabe unbekannt (stdin vs. Flag) | medium | nein (recherchieren in Apply) |
-| R3 | QProcess unter Wayland/Linux kann bei bestimmten Shells PATH-Probleme haben | low | nein |
-| R4 | Output-Encoding: QProcess liefert QByteArray — explizite UTF-8-Dekodierung nötig | low | nein |
-
----
+| R1 | Uneinheitliche CTA-/Header-Benennung kann Setup-Intent fuer Nutzer weniger klar machen. | `low` | no |
+| R2 | GUI-Proportionen (gross/klein) sind statisch definiert, aber nicht per Visual-Test automatisiert verifiziert. | `low` | no |
 
 ## Open Questions
 
-1. Wie übergibt Claude Code CLI einen Prompt? (`--message`, `--prompt`, via stdin, oder Datei)?
-2. Gibt es einen Non-Interactive-Mode für die CLI (kein TTY erforderlich)?
-3. Kann `QProcess` den claude-Prozess bei ABORT sauber terminieren (SIGTERM)?
-
----
+| # | Question | Priority | Owner |
+|---|---|---|---|
+| Q1 | Soll die CTA im Modus-Screen explizit `Starte Setup` heissen? | important | resolved_human |
+| Q2 | Soll der Setup-Header explizit `Milestone Setup` heissen? | important | resolved_human |
 
 ## Next Step
 
-Apply: Architektur für `cli_runner.py` (QProcess-Wrapper) und Phase-Screen-Erweiterung
-("Starte Claude" Button, live Output-Feed). Antworten auf OQ1–OQ3 aus Claude Code
-Dokumentation / `claude --help` ableiten.
+In `M5 Apply` den Modus-CTA-Text und Setup-Header final festlegen und in `M5 Deploy` UI-konsistent umsetzen.

@@ -2,71 +2,66 @@ artifact: monitor-output
 milestone: M6
 phase: MONITOR
 status: complete
-date: 2026-03-27
+date: 2026-04-01
 
----
+## input_summary
 
-## Validation Summary
+- Deploy-Artefakt: [M6-deploy-output.md](/home/matt/Coding/DADM-UI/docs/decisions/M6-deploy-output.md)
+- Gepruefte Dateien:
+  - [main_window.py](/home/matt/Coding/DADM-UI/src/ui/main_window.py)
+  - [prompt_builder.py](/home/matt/Coding/DADM-UI/src/bridge/prompt_builder.py)
 
-Alle 6 Acceptance Criteria bestätigt. Keine Regression in bestehenden Komponenten.
+## validation_result
 
----
+- Ergebnis: M6-Ziele fuer Projektordner-Setup und Runtime-Initialisierung sind umgesetzt.
+- Befund: keine offenen `medium+` Findings fuer M6-Abschluss.
+- AC-Status:
+  - AC-M6-01: erfuellt
+  - AC-M6-02: erfuellt
+  - AC-M6-03: erfuellt
+  - AC-M6-04: erfuellt
 
-## Acceptance Checklist
+## evidence_summary
 
-| AC | Kriterium | Methode | Ergebnis |
+- Triggerpunkt:
+  - `_on_modus_confirmed` fuehrt `_copy_runtime_assets()` aus, bevor auf `setup` gewechselt wird.
+- Runtime-Quellpfad:
+  - `_runtime_sources()` wurde auf den korrekten Repo-Root (`Path(__file__).parents[2]`) korrigiert.
+- Harter Fehlerpfad:
+  - Bei Fehler wird `QMessageBox.critical(\"Starte Setup fehlgeschlagen\", ...)` gezeigt und nicht weiter navigiert.
+- Coder-Kontext:
+  - Setup-Prompt nutzt `coder` und bindet je Auswahl `.claude/CLAUDE.md` oder `.codex/AGENTS.md` ein.
+  - MainWindow uebergibt `coder` beim ersten Setup-Prompt.
+- Technischer Nachweis:
+  - `python3 -m py_compile src/ui/main_window.py src/bridge/prompt_builder.py` (ok)
+  - Laufzeit-Dry-Run von `_copy_runtime_assets()` (Temp-Ordner) validiert Erfolgs- und Konfliktpfad.
+  - Prompt-Dry-Run fuer `Claude`/`Codex` validiert Coder-spezifischen Kontext.
+
+## residual_findings
+
+| # | Finding | Severity | Blocking |
 |---|---|---|---|
-| AC-M6-01 | Discover-Prompt enthält Projektbrief, Boundaries, Milestone-Ziel | Code Review: `prompt_builder.py` — `projectbrief`, `boundaries`, `milestone_id` vorhanden | PASS |
-| AC-M6-02 | Discover-Output in `docs/decisions/` geschrieben | Code Review + Simulation: `_save_phase_output` schreibt `{milestone_id}-discover-output.md` | PASS |
-| AC-M6-03 | Apply-Prompt enthält Discover-Output | Code Review + Simulation: `_read(decisions / f"{milestone_id}-discover-output.md")` — liest Datei korrekt ein | PASS |
-| AC-M6-04 | Apply-Output in `docs/decisions/` geschrieben | Code Review: gleiche Mechanik wie AC-M6-02, Schema `{milestone_id}-apply-output.md` | PASS |
-| AC-M6-05 | Doku-Screen zeigt Phase-I/O | Code Review: `_phase_data[phase] = (inp, output_text)` nach Lauf — `_on_doku_requested` liest `_phase_data` | PASS |
-| AC-M6-06 | CLI-Aufruf startet ohne Fehler | Code Review: `["-p", message]` — kein `--message` mehr | PASS |
+| F1 | Kein interaktiver UI-Test mit sichtbarem `QMessageBox`-Dialog im laufenden GUI-Prozess ausgefuehrt (technisch via Dry-Run abgedeckt). | low | no |
 
----
+## artifacts
 
-## Regression Check
-
-| Komponente | Geprüft | Ergebnis |
+| artifact | path | retention_class |
 |---|---|---|
-| `CliRunner.stop()` / `is_running` | unverändert | keine Regression |
-| `PhaseScreen.set_running()` / `set_error()` / `reset()` | unverändert | keine Regression |
-| `MainWindow._on_abort()` | unverändert — ruft `runner.stop()` vor State-Reset | keine Regression |
-| `MainWindow._on_doku_requested()` | liest `_phase_data` — nun nach Lauf befüllt | verbessert |
-| `prompt_builder.build_prompt()` | unverändert | keine Regression |
+| discover-output | `docs/decisions/M6-discover-output.md` | immutable |
+| apply-output | `docs/decisions/M6-apply-output.md` | immutable |
+| deploy-output | `docs/decisions/M6-deploy-output.md` | immutable |
+| monitor-output | `docs/decisions/M6-monitor-output.md` | immutable |
 
----
+## risks_and_assumptions
 
-## Carried-forward Risks
+| # | Description | Severity |
+|---|---|---|
+| R1 | Striktes Konfliktverhalten bleibt bewusst konservativ; Nutzer mit bestehenden Zielstrukturen muessen manuell aufraeumen. | low |
 
-| # | Beschreibung | Severity | Ziel |
-|---|---|---|---|
-| R1 | ANSI-Escape-Codes im CLI-Output möglich | low | M7 |
-| R2 | `_phase_data` Input-Seite nicht aus Datei geladen (Neustart-Resilienz) | low | M7 |
+## recommendation
 
----
+start_next_milestone
 
-## Decision Log
+## next_step
 
-```
-date: 2026-03-27
-decision: Output-Persistenz nach finished (nicht streaming)
-reason: Kein partielles Artefakt bei Abbruch; einfacher, deterministisch.
-decided-by: agent
-refs: M6-apply-output.md §Q2
-```
-
-```
-date: 2026-03-27
-decision: Output in _phase_data UND auf Disk (nicht nur Disk)
-reason: Doku-Screen bleibt im laufenden Workflow ohne Neustart nutzbar.
-decided-by: agent
-refs: M6-apply-output.md §Q1
-```
-
----
-
-## Next Step
-
-M7 — Phase Prompts: Deploy & Monitor + Milestone-ID Tracking.
-Carry-forwards R1 (ANSI) und R2 (Input-Reload) in M7-Discover aufnehmen.
+M7 Discover starten, um den Event-Vertrag (`Senden`, `PHASE_OUTPUT_APPROVED`, `HUMAN_DECISION_SUBMITTED`) explizit und testbar zu modellieren.

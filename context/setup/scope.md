@@ -13,10 +13,10 @@ requires explicit approval before proceeding.
 
 ## Read-only
 
-- `.main-framework/` — read-only reference; may only be deleted via the
+- `.dadm-main-framework/` — read-only reference; may only be deleted via the
   "Beende Workflow" button trigger, never programmatically
 
 ## Off limits
 
 - Everything outside the project folder
-- Writing directly to `.main-framework/` (read-only, see above)
+- Writing directly to `.dadm-main-framework/` (read-only, see above)

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "generated_at_utc": "2026-04-01T04:45:55.085558+00:00",
+  "repo_root": "/home/matt/Coding/DADM-UI",
+  "summary": {
+    "policies": 1,
+    "skills": 0,
+    "agents": 0,
+    "has_project_config": false
+  },
+  "control_plane": [
+    {
+      "type": "control_plane",
+      "path": ".dadm-main-framework/runtime/bios.policy.md",
+      "name": "bios.policy.md",
+      "sha256": "41f2202f8b5e02221555e48b7a987b0c6050cb6a6592c22e9e7d7d26947aa740",
+      "last_scanned_utc": "2026-03-30T17:43:44+00:00"
+    },
+    {
+      "type": "control_plane",
+      "path": ".dadm-main-framework/runtime/bios.routing.yaml",
+      "name": "bios.routing.yaml",
+      "sha256": "e9e0e02d0dbf2f89f94027c814fcdf78c86354c4a7d9dfdc362573d7a0246a4e",
+      "last_scanned_utc": "2026-03-30T17:43:44+00:00"
+    }
+  ],
+  "project_config": null,
+  "policies": [
+    {
+      "type": "policy",
+      "path": ".codex/AGENTS.md",
+      "name": "AGENTS.md",
+      "description": "Durable repository or directory-scoped Codex rules.",
+      "scope": "repo_or_directory",
+      "trigger_mode": "automatic",
+      "sha256": "01d40c0a7de21cceb6238177a3ceeea8939448d83177cd3673da2b761ce7ce24",
+      "last_scanned_utc": "2026-04-01T03:14:00.770493+00:00"
+    }
+  ],
+  "skills": [],
+  "agents": []
+}
